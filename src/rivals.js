@@ -2,7 +2,7 @@
 // And each moves with everything the game's own rider can do: legs that give, arms that balance, grabs, falls, getting up.
 (() => {
   const Snow = window.Snow ??= {}, { course } = Snow, N = 61;
-  const LOOKS = { Kai: [0, 2, 1, 1, 0], Mika: [1, 1, 5, 0, 0], Juno: [1, 0, 8, 3, 1], Nils: [0, 0, 0, 3, 0], Remy: [0, 4, 4, 0, 0], Tove: [1, 0, 7, 4, 0], Bo: [0, 3, 2, 1, 1], Sanna: [1, 5, 9, 0, 0] }; // boy or girl, skin, hair, its colour, hat
+  const LOOKS = { Kai: [0, 2, 1, 1, 3, 1, 0], Mika: [1, 1, 5, 0, 0, 5, 1], Juno: [1, 0, 8, 3, 2, 4, 0], Nils: [0, 0, 0, 3, 1, 3, 0], Remy: [0, 4, 4, 0, 0, 2, 0], Tove: [1, 0, 7, 4, 1, 1, 0], Bo: [0, 3, 2, 1, 1, 0, 0], Sanna: [1, 5, 9, 0, 0, 0, 0] }; // boy or girl, skin, hair, its colour, hat, outfit, eyes
   const LEVELS = { easy: { name: 'Easy', pace: 12.6, push: 0, spread: 1.3 }, medium: { name: 'Medium', pace: 16.2, push: .6, spread: 1.6 }, hard: { name: 'Hard', pace: 21.5, push: 2.2, spread: 1.8 } };
   const CAST = [['Kai', 1, 7], ['Mika', 3, 12], ['Juno', 4, 23], ['Nils', 2, 31], ['Remy', 9, 46], ['Tove', 5, 58], ['Bo', 8, 64], ['Sanna', 6, 70]]; // name, jacket, number
   let game = null; const bodies = []; // spare ones: making one takes a moment
@@ -63,5 +63,5 @@
     return cast.map((c, i) => new Rival(c, { pace: L.pace + (i / Math.max(1, n - 1) - .5) * 2 * L.spread, push: L.push }, (i % 2 ? 1 : -1) * (1.5 + i * 1.1)));
   }
   const release = (list) => { for (const r of list) bodies.push(r.body); };
-  Snow.rivals = { LEVELS, CAST, LOOKS, gather, release, ready(g) { game = g; } };
+  Snow.rivals = { LEVELS, CAST, LOOKS, gather, release, ready(g) { game = g; const idle = () => { if (!performance.getEntriesByName('everything').length) return setTimeout(idle, 1500); Snow.street.ahead(CAST.map(([n, colour, bib]) => [LOOKS[n][5], colour, bib])); }; setTimeout(idle, 4000); } };
 })();

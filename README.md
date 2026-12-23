@@ -23,7 +23,20 @@ Whoever takes the lead, everybody in the room is told.
 
 ## Your rider
 
-**Your rider**, on the first screen: boy or girl, skin tone, hairstyle and hair colour, beanie or not, jacket. Your friends see what you chose.
+![Five riders in street clothes: yellow track suit, sunset hoodie, red hoodie, blue varsity jacket, green flannel](docs/outfits.webp)
+
+**Your rider**, on the first screen: boy or girl, an outfit in one of ten colours, what is on the head and in front of the eyes, skin tone, hairstyle and hair colour. Your friends see what you chose.
+
+| Outfit | |
+|---|---|
+| Snow | The snow jacket and snow trousers |
+| Hoodie | Zip hoodie with the game's name on the back, black cargos |
+| Varsity | Felt jacket with leather sleeves and your number on the back, blue jeans |
+| Flannel | Checked shirt over a grey hood, work pants |
+| Track | Track suit with two stripes |
+| Sunset | Hoodie with palms in front of a low sun, white cargos |
+
+On top of that: nothing, a beanie, a cap or a cap turned round, and goggles or shades. The outfits are drawn for this game, there are no real brands on them.
 
 ## How to ride
 
@@ -92,6 +105,7 @@ A room needs two things from the network: it has to reach PeerJS's free public s
 |---|---|
 | `src/rooms.js`, `src/rules.js` | Rooms, codes, connections; the rules, and who leads |
 | `src/people.js`, `src/wardrobe.js` | The people, and choosing one |
+| `src/street.js` | The street clothes, caps and shades. They are made while the game runs, so they hardly take any room in the file |
 | `src/riders.js`, `src/crash.js` | The others on the mountain, and running into them |
 | `src/play.js`, `src/course.js`, `src/rivals.js` | Races, gates, the computer's riders |
 | `src/real.js`, `src/weather.js` | Realistic riding and its school, snowfall |
@@ -107,7 +121,7 @@ Tests, with Playwright and the `peer` package installed: `node test/menu.cjs`, a
 
 ## Whose work this is
 
-The mountain, the rider, the snow and the riding come from **Snowbody**, a game somebody else made and published as a Claude artifact. I found no licence with it, so ask its author before you use those parts elsewhere. This repository adds rooms, races, new people, the computer's riders, realistic stops, weather, crashes, motion sensing from a chair, the logo and all the screens.
+The mountain, the rider, the snow and the riding come from **Snowbody**, a game somebody else made and published as a Claude artifact. I found no licence with it, so ask its author before you use those parts elsewhere. This repository adds rooms, races, new people, street clothes, the computer's riders, realistic stops, weather, crashes, motion sensing from a chair, the logo and all the screens.
 
 The people come from [MakeHuman](https://github.com/makehumancommunity/makehuman)'s free models (CC0), put together with Blender.
 

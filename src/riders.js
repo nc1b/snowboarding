@@ -78,15 +78,15 @@
   function make() {
     const src = game.rider.group, skins = src.children[0], shared = skins.children[0].skeleton.bones[0], n = game.rider.rig.P.length;
     const group = new Group(), inner = new Group(), bones = Array.from({ length: n }, () => ({ matrixWorld: new M4() })), sets = new Map(), pairs = new Map();
-    const P = Array.from({ length: n }, () => new V3()), Q = Array.from({ length: n }, () => new Quat()), v = new V3(), q = new Quat(), yaw = new Quat(), up = new V3(0, 1, 0), free = new V3(), one = new V3(1, 1, 1), dye = new V4(), rh = new Quat(), rn = new Quat(); let cloth = null;
+    const P = Array.from({ length: n }, () => new V3()), Q = Array.from({ length: n }, () => new Quat()), v = new V3(), q = new Quat(), yaw = new Quat(), up = new V3(0, 1, 0), free = new V3(), one = new V3(1, 1, 1), dye = new V4(), coat_ = new V4(), rh = new Quat(), rn = new Quat(), clad = {}; let cloth = null, dressed = '', number = 1, has = 0; // has: the outfit they really have on
     // The board bends with bones of its own: those it can share with ours.
     const skeleton = (s) => { if (s.bones[0] !== shared) return s; if (!sets.has(s)) sets.set(s, game.light.bones(new s.constructor(bones, s.boneInverses))); return sets.get(s); };
     function dress(m) {
       const u = m.uniforms, own = {};
-      if (m.name === 'jacket' && u?.uDye) own.uDye = { value: dye };
+      if (m.name === 'jacket' && u?.uDye) own.uDye = { value: dye }; const snow = Snow.street.snow(m); if (snow) { for (const k of Snow.street.WORN) own[k] = { value: snow[k] }; clad[m.name] = own; dressed = ''; }
       if (u?.uLook) own.uLook = { value: u.uLook.value.map((x) => x.clone()) };
       if (u?.uLoose) { cloth ??= Float32Array.from(u.uLoose.value); own.uLoose = { value: cloth }; }
-      if (!own.uDye && !own.uLoose && !own.uLook) return m;
+      if (!Object.keys(own).length) return m;
       const kept = m.userData; let c; // the same shader, so there is nothing new for the graphics card to build; whatever the scene sets stays shared
       m.uniforms = {}; m.userData = {}; try { c = m.clone(); } finally { m.uniforms = u; m.userData = kept; }
       c.uniforms = { ...u, ...own }; c.userData = kept;
@@ -116,12 +116,13 @@
     group.add(inner, plank, shade.mesh); group.visible = false; game.parts.scene.add(group);
     function follow(far) { // the rider's parts arrive one after the other, and change with how near we are
       for (const m of skins.children) if (!pairs.has(m) && !m.userData.person) inner.add(copy(m));
-      if (look && people?.there) { person ??= new people.Person(inner, skeleton, false); if (person.look !== look) person.wear(look, look.coat); } const known = !!look && !!person && person.show(far);
+      if (look && people?.there) { person ??= new people.Person(inner, skeleton, false); if (person.look !== look) person.wear(look, look.coat); } const known = !!look && !!person && person.show(far), { street } = Snow, size = street.sizes(false, shown.size), want = look ? `${look.fit}/${look.colour}/${number}/${size}` : 'none';
+      if (dressed !== want && clad.jacket && clad.trousers) { const fit = street.wear(clad, look?.fit ?? 0, look?.colour ?? 0, number, size); if (fit !== null) { dressed = want; has = fit; dye.copy(coat_); if (fit) dye.w = 0; } }
       for (const m of src.children[1].children) if (!pairs.has(m)) plank.add(copy(m));
       for (const [m, p] of pairs) {
         if (!m.parent) { p.c.removeFromParent(); pairs.delete(m); continue; }
         if (!m.isMesh) continue;
-        const shapes = m.userData.shapes, shape = shapes && far > 14 ? shapes[Math.max(shapes.indexOf(m.geometry), shapes.length - (far > 40 ? 1 : 2))] ?? m.geometry : m.geometry;
+        const shapes = m.userData.shapes, now = street.of(m.geometry), shape = street.trim(shapes && far > 14 ? shapes[Math.max(shapes.indexOf(now), shapes.length - (far > 40 ? 1 : 2))] ?? now : now, m.material.name, has, known ? look.eyes : 0);
         if (p.c.geometry !== shape) p.c.geometry = shape;
         if (p.from !== m.material) { p.from = m.material; p.c.material = dress(m.material); p.dressed = null; }
         p.c.visible = m.visible && (!known || people.stays(m, look)); if (known && p.dressed !== look && p.c.material.uniforms?.uLook) { p.dressed = look; people.dress({ userData: m.userData, material: p.c.material }, person); }
@@ -129,7 +130,8 @@
     }
     return {
       group, pos: group.position, vel: new V3(),
-      wear(colour, who) { const c = COLOURS[colour]?.[2]; dye.set(...(c ?? [0, 0, 0]), c ? 1 : 0); look = who ? { ...who, coat: c } : null; },
+      strip() { if (clad.jacket && clad.trousers && Snow.street.wear(clad, 0) === 0) { has = 0; dressed = ''; } }, // whoever gets this body next doesn't start in somebody else's clothes
+      wear(colour, who, bib = 1) { const c = COLOURS[colour]?.[2]; coat_.set(...(c ?? [0, 0, 0]), c ? 1 : 0); if (!has || !who?.fit) dye.copy(coat_); dressed = ''; number = +bib || 1; look = who ? { ...who, coat: c, colour } : null; },
       hide() { group.visible = this.there = false; }, there: false, lift: 0,
       pose({ a, b, k }, cam) {
         const pos = group.position.set(...[0, 1, 2].map((i) => a.pos[i] + (b.pos[i] - a.pos[i]) * k)), far = pos.distanceTo(cam.position);
@@ -155,7 +157,7 @@
           for (const h of loose) { P[h.i].copy(h.p).applyQuaternion(Q[h.on]).lerp(v.copy(h.P).applyQuaternion(yaw), h.free).add(P[h.on]); Q[h.i].copy(Q[h.on]).multiply(h.q).slerp(q.copy(yaw).multiply(h.Q), h.free); }
         }
         for (let i = 0; i < n; i++) bones[i].matrixWorld.compose(P[i], Q[i], one);
-        if (cloth && threads) drape(P, Q, b.vel ?? this.vel.toArray(), far);
+        person?.place(P[at.head], Q[at.head]); if (cloth && threads) drape(P, Q, b.vel ?? this.vel.toArray(), far);
         shade.lay(pos, far);
         group.updateMatrixWorld(true);
         return far;
@@ -187,17 +189,17 @@
   function add(r) { remove(r.id); shown.set(r.id, { ...r, track: new Track(), body: null, far: Infinity }); }
   function remove(id) { const r = shown.get(id); if (!r) return; if (r.body) { r.body.hide(); spare.push(r.body); } shown.delete(id); } // the next one gets it
   function frame(now) {
-    const cam = game.chase.cam, { me } = Snow.rooms, mine = coats.get(me.id) ?? me.colour;
-    if (worn !== mine) { // our own jacket, too
+    Snow.people?.frame(); const cam = game.chase.cam, { me } = Snow.rooms, mine = coats.get(me.id) ?? me.colour;
+    const as = `${mine}/${!!Snow.people?.clad}`; if (worn !== as) { // our own jacket, too; street clothes come in their colour
       const m = jacket(), c = COLOURS[mine][2];
-      if (m) { m.uniforms.uDye.value.set(...(c ?? [0, 0, 0]), c ? 1 : 0); worn = mine; }
+      if (m) { m.uniforms.uDye.value.set(...(c ?? [0, 0, 0]), c && !Snow.people?.clad ? 1 : 0); worn = as; }
     }
-    Snow.people?.frame(); if (!shown.size) return;
+    if (!shown.size) return;
     hang();
     for (const r of shown.values()) {
       const at = r.track.at(now);
       if (!at) { r.body?.hide(); r.far = Infinity; continue; }
-      if (!r.body) { r.body = spare.pop() ?? make(); r.worn = null; } const c = coats.get(r.id) ?? r.colour; if (r.worn !== c || r.seen !== r.look) { r.body.wear(r.worn = c, r.seen = r.look); }
+      if (!r.body) { r.body = spare.pop() ?? make(); r.body.strip(); r.worn = null; } const c = coats.get(r.id) ?? r.colour; if (r.worn !== c || r.seen !== r.look) { r.body.wear(r.worn = c, r.seen = r.look, r.bib ?? r.id + 1); }
       r.far = r.body.pose(at, cam); r.flags = at.b.flags;
     }
   }

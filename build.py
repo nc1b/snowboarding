@@ -7,7 +7,7 @@ import base64, gzip, hashlib, json, pathlib, re, secrets, sys
 ROOT = pathlib.Path(__file__).resolve().parent
 ASSETS, SRC = ROOT / 'assets', ROOT / 'src'
 TYPES = {'.wasm': 'application/wasm', '.webp': 'image/webp', '.js': 'text/javascript', '.woff2': 'font/woff2', '.opus': 'audio/ogg', '.bin': 'application/octet-stream'}
-OURS = ['boot.js', 'vendor/peerjs.min.js', 'rooms.js', 'rules.js', 'people.js', 'riders.js', 'course.js', 'rivals.js', 'music.js', 'play.js', 'weather.js', 'real.js', 'crash.js', 'mirror.js', 'chair.js', 'motion.js', 'goggles.js', 'stage.js', 'settings.js', 'check.js', 'panel.js', 'office.js', 'wardrobe.js', 'home.js']  # in this order
+OURS = ['boot.js', 'vendor/peerjs.min.js', 'rooms.js', 'rules.js', 'street.js', 'people.js', 'riders.js', 'course.js', 'rivals.js', 'music.js', 'play.js', 'weather.js', 'real.js', 'crash.js', 'mirror.js', 'chair.js', 'motion.js', 'goggles.js', 'stage.js', 'settings.js', 'check.js', 'panel.js', 'office.js', 'wardrobe.js', 'home.js']  # in this order
 
 
 if '--leader' in sys.argv:  # only a slow one-way hash of it goes into the file: who reads that still doesn't know the code

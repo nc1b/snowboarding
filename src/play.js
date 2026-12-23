@@ -33,7 +33,7 @@
     game.flow.home(); line(me.id); Snow.held = true; boost.full = .35;
     if (level && !rooms.role) {
       round.rivals = rivals.gather(level);
-      round.rivals.forEach((r, i) => { const g = course.grid(i + 1); r.id = `rival${i}`; r.put(g.x, g.z, g.heading); riders.add({ id: r.id, name: r.name, colour: r.colour, bib: r.bib, look: Snow.people.clean(rivals.LOOKS[r.name]) }); riders.shown.get(r.id).track = { at: () => ({ a: r.snap, b: r.snap, k: 0 }) }; });
+      round.rivals.forEach((r, i) => { const g = course.grid(i + 1); r.id = `rival${i}`; r.put(g.x, g.z, g.heading); riders.add({ id: r.id, name: r.name, colour: r.colour, bib: r.bib, look: { ...Snow.people.clean(rivals.LOOKS[r.name]), ...(!Snow.street.easy && { fit: 0 }) } }); riders.shown.get(r.id).track = { at: () => ({ a: r.snap, b: r.snap, k: 0 }) }; });
     }
     if (ghost) { riders.add({ id: 'ghost', name: ghost.counts ? ghost.name : 'Your best', colour: ghost.colour, bib: '★' }); riders.shown.get('ghost').track = { at: () => trace(ghost, round ? (performance.now() - round.go) / 1000 : 0) }; }
     for (const id of present()) { scores.set(id, fresh(true)); if (round.teams) riders.coats.set(id, rules.TEAMS[rules.team(id)].colour); }
@@ -99,7 +99,7 @@
       teams = rules.TEAMS.slice(0, r.teams).map((x, i) => ({ ...x, points: 0, names: [], i })); rows.forEach((x, i) => { const g = teams[x.team]; g.names.push(x.name); g.points += r.mode === 'tricks' ? x.points : x.out !== null ? 0 : rows.length - i; });
       const first = r.rules.win === 'first' && r.mode === 'race' && rows[0]?.done !== null ? rows[0].team : null; teams = teams.filter((x) => x.names.length).sort((a, b) => (b.i === first) - (a.i === first) || b.points - a.points);
     }
-    const put = { mode: r.mode, run: r.run, rules: r.rules, level: r.level, ghost: r.ghost, time: mine.done, best: runs.best[r.run]?.time ?? null, record: !!r.record, teams, rows: rows.map((x) => ({ name: x.name, colour: x.colour, bib: x.bib, me: x.me, team: x.team, points: x.points, trick: x.best, time: x.time, about: x.about, out: x.out, left: Math.max(0, r.to - x.s) })) };
+    const put = { mode: r.mode, run: r.run, rules: r.rules, level: r.level, ghost: r.ghost, time: mine.done, best: runs.best[r.run]?.time ?? null, record: !!r.record, teams, rows: rows.map((x) => ({ name: x.name, colour: x.colour, fit: (x.me ? me.look : riders.shown.get(x.id)?.look)?.fit ?? 0, bib: x.bib, me: x.me, team: x.team, points: x.points, trick: x.best, time: x.time, about: x.about, out: x.out, left: Math.max(0, r.to - x.s) })) };
     stop(); ui().results(put);
   }
   function rounds(now) {

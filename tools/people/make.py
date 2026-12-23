@@ -1,12 +1,12 @@
 """Makes the people: eight faces, ten hairstyles, with Blender from MakeHuman's free models (CC0). Writes assets/people.bin and their pictures.
 
-  pip install bpy pillow numpy
+  pip install bpy pillow numpy scipy
   git clone https://github.com/makehumancommunity/makehuman
   # and unpack https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip
-  python3 tools/people/make.py <makehuman> <unpacked pack>
+  python3 tools/people/make.py <makehuman> <unpacked pack> [only these hairstyles, the rest stays as it is …]
 """
 import numpy as np, json, pathlib, sys, tempfile
-MH, PACK, OUT = pathlib.Path(sys.argv[1]) / 'makehuman/data', pathlib.Path(sys.argv[2]), pathlib.Path(tempfile.mkdtemp())
+MH, PACK, OUT = pathlib.Path(sys.argv[1]) / 'makehuman/data', pathlib.Path(sys.argv[2]), pathlib.Path(tempfile.mkdtemp()); ONLY = sys.argv[3:]
 def read_obj(path):
     v, vt, f, g, grp = [], [], [], [], ''
     for line in open(path, encoding='utf-8', errors='ignore'):
@@ -145,7 +145,7 @@ def roots(V, f, pos, nor, hit): # where hair grows, whichever way it is worn: pa
 
 
 # ---- the faces ----
-for n in range(8):
+for n in range(0 if ONLY else 8):
     name, sex, race, feat, skin, brow = PEOPLE[n]; bpy.ops.wm.read_factory_settings(use_empty=True)
     more = {k: v for k, v in feat.items() if v}; V = person({**mix(sex, **race), **more}); f, s = place(V); body = sorted({a for q in BODY for a, _ in q}); Q = f(V[body]); H = Q[(Q[:, 1] > 1.47)]; k = DEPTH[sex] / (H[:, 0].max() - H[:, 0].min()); f, s = place(V, k); P = f(V)
     keep = (P[:, 1] > 1.372) & (np.abs(P[:, 2]) < .1) & (P[:, 0] > -.135) & ~((P[:, 1] < 1.43) & (np.hypot(P[:, 0] + .03, P[:, 2]) > .088)); co, fc, uv = cut(P, BODY, keep, BASE[1]); o = mesh(name, co, fc, uv)
@@ -211,10 +211,25 @@ for n in range(8):
 
 
 # ---- the hair ----
+def far(m, d): # how far the skull is from its middle, that way: as src/people.js has it
+    e = np.clip((np.arcsin(np.clip(d[:, 1], -1, 1)) - LOW) / (np.pi / 2 - LOW) * (UP - 1), 0, UP - 1.001); a = np.arctan2(d[:, 2], d[:, 0]) / 2 / np.pi * AROUND % AROUND; i, j = e.astype(int), a.astype(int) % AROUND; u, v = e - i, a - np.floor(a); m = np.array(m).reshape(UP, AROUND) / 1e4; k = (j + 1) % AROUND
+    return (m[i, j] * (1 - u) + m[i + 1, j] * u) * (1 - v) + (m[i, k] * (1 - u) + m[i + 1, k] * u) * v
+def rounder(o, skull, long=.012, near=.04): # hair made of a few big flat pieces: they are cut smaller, and the new corners lie as far from the skull as the old ones
+    m = bmesh.new(); m.from_mesh(o.data); lie = m.verts.layers.float.new('lie')
+    def look(vs): d = np.array([v.co for v in vs]) - MIDDLE; r = np.linalg.norm(d, axis=1); d /= r[:, None] + 1e-9; return d, r, far(skull, d)
+    vs = list(m.verts); d, r, f = look(vs)
+    for v, q, x, y in zip(vs, d, r - f, f): # what lay in the skull comes out of it
+        v[lie] = x if x < -.03 else max(x, .004); v.co = Vector(MIDDLE + q * (y + v[lie]))
+    for _ in range(4):
+        cut_ = [e for e in m.edges if e.calc_length() > long and all(v[lie] < near for v in e.verts)]
+        if not cut_: break
+        old = set(m.verts); bmesh.ops.subdivide_edges(m, edges=cut_, cuts=1, use_grid_fill=True); vs = [v for v in m.verts if v not in old]; d, r, f = look(vs)
+        for v, q, x in zip(vs, d, f): v.co = Vector(MIDDLE + q * (x + v[lie]))
+    bmesh.ops.triangulate(m, faces=list(m.faces)); m.to_mesh(o.data); m.free(); return o
 shells = {}
-for name in STYLES:
+for name in ONLY or STYLES:
     sex = STYLES[name]; bpy.ops.wm.read_factory_settings(use_empty=True); V = person(mix(sex, caucasian=.6, asian=.2, african=.2)); f, s = place(V); body = sorted({a for q in BODY for a, _ in q}); Q = f(V[body]); H = Q[Q[:, 1] > 1.47]; f, s = place(V, DEPTH[sex] / (H[:, 0].max() - H[:, 0].min())); shells[sex] = shells.get(sex) or shell(f(V))
-    d = PACK / 'hair' / name; v, vt, fc, _ = read_obj(d / f'{name}.obj'); P = f(fit(clo(d / f'{name}.mhclo'), V)); co, faces, uv = cut(P, fc, np.ones(len(P), bool), vt, crop=False); o = mesh(name, co, faces, uv); full = arrays(lod(o, 1, 'f'))
+    d = PACK / 'hair' / name; v, vt, fc, _ = read_obj(d / f'{name}.obj'); P = f(fit(clo(d / f'{name}.mhclo'), V)); co, faces, uv = cut(P, fc, np.ones(len(P), bool), vt, crop=False); o = mesh(name, co, faces, uv); o = rounder(o, shells[sex]) if name == 'braid01' else o; full = arrays(lod(o, 1, 'f'))
     bvh = BVHTree.FromPolygons([tuple(p) for p in full[0]], [tuple(map(int, t)) for t in full[3]]); c = np.array([-.015, 1.62, 0]); out = []
     sk = arrays(lod(mesh('head', *cut(f(V), BODY, (f(V)[:, 1] > 1.4) & (np.abs(f(V)[:, 2]) < .1), BASE[1])), 1, 's')); skull = BVHTree.FromPolygons([tuple(p) for p in sk[0]], [tuple(map(int, t)) for t in sk[3]])
     n0 = len(full[0]); ratios = [min(1, 6500 / n0), min(.6, 2400 / n0), min(.25, 800 / n0), min(.1, 260 / n0)]
@@ -223,12 +238,28 @@ for name in STYLES:
         off = np.array([skull.find_nearest(Vector(q))[3] or 0 for q in p]); deep = np.array([0 if bvh.ray_cast(Vector(q + a * .004), Vector(a), .05)[0] is None else 1 for q, a in zip(p, away)]); a = np.clip(1 - .45 * deep - .25 * st(.02, 0, off), .2, 1); rnd = np.random.default_rng(3); ident = rnd.random(len(p)) * .25 + .4
         out.append([p, n, u, np.stack([a, np.clip(away[:, 1] * .5 + .5, 0, 1), np.clip(off / .16, 0, 1), ident], 1), ix])
     im = Image.open(next(d.glob('*_diffuse.png'))).convert('RGBA').resize((768, 768), Image.LANCZOS); A = np.asarray(im).astype(np.float32) / 255; al = A[:, :, 3]; lum = A[:, :, :3].mean(2); on = al > .5; lo, hi = np.percentile(lum[on], [3, 97]); g = np.clip((lum - lo) / (hi - lo), 0, 1); w = np.maximum(blur(al, 3), 1e-3); g = np.where(al > .02, g, blur(g * al, 3) / w); strand = np.clip(.5 + (lum - blur(lum, 5)) / max(1e-3, np.std((lum - blur(lum, 5))[on])) * .22, 0, 1); strand = np.where(on, strand, .5)
-    if name == 'braid01': al = np.where(lum > .05, al, al * st(.02, .06, lum))
+    if name == 'braid01': # it has no edge of its own: what is dark round it goes, what is dark in the middle of it is hair
+        from scipy import ndimage as nd
+        hit = raster(full[0], full[1], full[2], full[3], (768, 768))[2]; solid = nd.binary_fill_holes(nd.binary_closing(np.pad(lum > .05, 20), np.hypot(*np.mgrid[-14:15, -14:15]) < 14.5))[20:-20, 20:-20] & nd.binary_dilation(hit, iterations=2); isles = nd.label(hit)[0]; x = np.arange(768); solid |= (isles == isles[330, 150]) | ((isles == isles[690, 300]) & ((x < 100) | (x > 725))); al = np.maximum(al * st(.02, .06, lum), st(3, 12, nd.distance_transform_edt(np.pad(solid, 1))[1:-1, 1:-1]))
+        # Where it was painted black there is not one strand to see: they are grown there, the way the hair round it runs
+        lit = st(.05, .12, lum) * solid; soft = lambda a, k: nd.gaussian_filter(a, k); gy, gx = np.gradient(soft(lum, 1)); full_ = lambda a: sum(soft(a * lit, k) * w for k, w in ((5, 1), (14, .1), (34, .01))); way = .5 * np.arctan2(2 * full_(gx * gy), full_(gx * gx) - full_(gy * gy)) + np.pi / 2; dx, dy = np.cos(way), np.sin(way)
+        dots = soft(np.random.default_rng(5).random(lum.shape), .7); run = np.zeros_like(lum); Y0, X0 = np.mgrid[0:768, 0:768].astype(np.float32)
+        for turn in (1, -1):
+            X, Y, vx, vy = X0.copy(), Y0.copy(), dx * turn, dy * turn
+            for _ in range(20): X += vx; Y += vy; yi, xi = np.clip(Y, 0, 767).astype(int), np.clip(X, 0, 767).astype(int); run += dots[yi, xi]; k = np.sign(dx[yi, xi] * vx + dy[yi, xi] * vy) + 1e-9; vx, vy = dx[yi, xi] * k, dy[yi, xi] * k
+        run = np.clip(.5 + (run - run.mean()) / run.std() * .24, 0, 1); near = [soft(g * lit, k) / np.maximum(soft(lit, k), 1e-4) for k in (9, 30)]; g = np.where(solid, g * lit + (near[0] + near[1]) * .5 * (.15 + 1.25 * run) * (1 - lit), g); strand = np.where(solid, strand * lit + run * (1 - lit), strand)
     Image.fromarray((np.dstack([al, .25 + .75 * g, strand]) * 255).round().astype(np.uint8), 'RGB').save(OUT / f'hair-{name}.png'); np.savez_compressed(OUT / f'hair-{name}.npz', **{f'{i}_{j}': x for i, l in enumerate(out) for j, x in enumerate(l)}); print(name, n0, [len(l[0]) for l in out], np.round(full[0].min(0), 2), np.round(full[0].max(0), 2))
 
 
 # ---- small enough for a web page ----
 DST = pathlib.Path(__file__).resolve().parents[2] / 'assets'; blob=bytearray(); head={'faces':[],'hairs':{},'things':{},'middle':shells,'fitted':STYLES}
+if ONLY: # everything else comes from the file that is there
+    z = gzip.decompress((DST / 'people.bin').read_bytes()); m = struct.unpack('<I', z[:4])[0]; was, body = json.loads(z[4:4 + m]), z[4 + m:]
+    def kept(l):
+        out = []
+        for n, k, at in l: size = sum(x + x % 2 for x in (n * 6, n * 3, n * 4, n * 4, k * 6)); out.append([n, k, len(blob)]); blob.extend(body[at:at + size])
+        return out
+    head = {**was, 'faces': [{**f, 'lods': kept(f['lods'])} for f in was['faces']], 'hairs': {k: kept(v) for k, v in was['hairs'].items() if k not in ONLY}, 'things': {k: kept(v) for k, v in was['things'].items()}}
 def lods(npz):
     d=np.load(npz); n=max(int(k.split('_')[0]) for k in d.files)+1; out=[]
     for i in range(n):
@@ -238,12 +269,12 @@ def lods(npz):
             blob.extend(a.tobytes()); blob.extend(b'\0'*(-len(blob)%2))
         out.append([len(p),len(ix),at])
     return out
-for n in range(8):
+for n in range(0 if ONLY else 8):
     f=json.load(open(OUT/f'face{n}.json')); f['lods']=lods(OUT/f'face{n}.npz'); head['faces'].append(f)
 for f in sorted(OUT.glob('hair-*.npz')): head['hairs'][f.stem[5:]]=lods(f)
 for f in sorted(OUT.glob('thing-*.npz')): head['things'][f.stem[6:]]=lods(f)
 j=json.dumps(head,separators=(',',':')).encode(); j+=b' '*(-len(j)%4); raw=struct.pack('<I',len(j))+j+bytes(blob); z=gzip.compress(raw,9,mtime=0); (DST/'people.bin').write_bytes(z); tot=len(z); print('people.bin',len(raw),len(z))
-for n in range(8):
+for n in range(0 if ONLY else 8):
     a=Image.open(OUT/f'skin{n}.png'); a.save(DST/f'skin{n}.webp',quality=80,alpha_quality=70,method=6,exact=True); b=Image.open(OUT/f'pore{n}.png'); b.save(DST/f'pore{n}.webp',quality=58,alpha_quality=60,method=6,exact=True); s=[(DST/f'{k}{n}.webp').stat().st_size for k in ('skin','pore')]; tot+=sum(s); print(n,s)
 for f in sorted(OUT.glob('hair-*.png')): Image.open(f).save(DST/f'{f.stem}.webp',quality=72,method=6); s=(DST/f'{f.stem}.webp').stat().st_size; tot+=s; print(f.stem,s)
 print('all',tot,'as text',round(tot*4/3/1e6,2),'MB')
