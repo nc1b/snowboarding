@@ -1,21 +1,18 @@
-// Everything of ours that is on the page: the race office, what lies over the picture while riding, the scan and the podium. The looks are in panel.css.
+// Everything of ours that lies over the picture: places, names, speed and edges while riding, the scan, the school, the podium. The menu is in office.js, the looks are in panel.css.
 (() => {
-  const Snow = window.Snow ??= {}, { rooms, riders, play, chair, course, rivals, music, goggles, mirror, weather, real, school, crash } = Snow, { COLOURS } = riders, { me } = rooms, { clock, nth } = play;
+  const Snow = window.Snow ??= {}, { rooms, riders, play, chair, course, rivals, music, goggles, mirror, weather, real, school, crash, rules, settings } = Snow, { COLOURS } = riders, { me } = rooms, { clock, nth } = play;
   const kept = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   const keep = (k, v) => { try { localStorage.setItem(k, v); } catch { /* a page opened from disk may have no storage */ } };
   const pick = (k, list, or) => (list.includes(kept(k)) ? kept(k) : or);
-  me.name = kept('snow.name') ? rooms.clean(kept('snow.name')) : '';
-  { const c = Number(kept('snow.colour') ?? NaN); me.colour = Number.isInteger(c) && COLOURS[c] ? c : 0; }
-  const like = { tab: 'friends', run: pick('snow.run', Object.keys(course.RUNS), 'sprint'), level: pick('snow.level', ['none', ...Object.keys(rivals.LEVELS)], 'medium') };
-  real.me.style = pick('snow.style', Object.keys(real.STYLES), 'real');
-  let game = null, busy = '', tried = '', quiet = 0, brief = 0, counted = 0, flashed = 0, listed = 0, song = null, mapped = '';
+  let game = null, quiet = 0, brief = 0, counted = 0, flashed = 0, listed = 0, mapped = '';
+  const draw = () => Snow.office?.draw(), open = (on) => Snow.office?.open(on);
 
   const host = document.createElement('div'); host.id = 'snow';
   // The game takes any key or click for "ride": what happens in here stays in here.
   for (const t of ['click', 'keydown', 'keyup', 'keypress', 'pointerdown', 'pointerup', 'pointermove', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'touchmove', 'wheel']) host.addEventListener(t, (e) => e.stopPropagation(), { passive: true });
   const root = host.attachShadow({ mode: 'open' });
-  root.innerHTML = `<style>${'{{panel.css}}'}</style><div id="rush"></div><div id="tags"></div><button id="open" class="lean" aria-expanded="false" aria-controls="panel"></button><section id="panel" aria-label="Race" hidden></section>
-    <ol id="tower" hidden></ol><svg id="map" hidden aria-hidden="true"></svg><div id="strip" hidden><div id="place" class="lean"></div><div id="time" class="lean"></div></div><div id="split" class="lean" role="status" hidden></div>
+  root.innerHTML = `<style>${'{{panel.css}}'}</style><div id="rush"></div><div id="tags"></div><button id="open" class="lean" aria-expanded="false" aria-controls="panel"></button><section id="panel" aria-label="Menu" tabindex="-1" hidden></section>
+    <ol id="tower" hidden></ol><svg id="map" hidden aria-hidden="true"></svg><div id="strip" hidden><div id="place" class="lean"></div><div id="time" class="lean"></div><div id="lives" class="lean" hidden></div></div><div id="fps" hidden></div><div id="split" class="lean" role="status" hidden></div>
     <div id="count" aria-live="assertive"></div><div id="trick" hidden></div><div id="bar" hidden></div><div id="faces" class="lean" hidden></div>
     <div id="dash" hidden><div id="speed"></div><button id="boost" class="lean" aria-label="Boost">Boost</button><div id="edge" class="lean" hidden><svg viewBox="0 0 54 34" aria-hidden="true"><path class="floor" d="M1 29.500h52"/><g><path class="boot" d="M21 24V9.500h9.500l1.500 7 7 3.200V24z"/><rect class="board" x="12" y="24" width="31" height="4.500" rx="2"/></g></svg><p><b></b><span></span></p></div></div>
     <section id="lesson" aria-live="polite" hidden><h2></h2><p class="how"></p><p class="why"></p><div class="row"><button class="text" data-do="pass">Skip this one</button><button class="text" data-do="out">Leave the school</button></div></section>
@@ -23,74 +20,7 @@
   const $ = (id) => root.getElementById(id), show = (e, on) => { if (e.hidden === on) e.hidden = !on; }, text = (e, t) => { if (e.textContent !== t) e.textContent = t; }, html = (e, t) => { if (e.was !== t) e.innerHTML = e.was = t; };
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`), spaced = (c) => `${c.slice(0, 3)} ${c.slice(3)}`, css = (i) => COLOURS[i][1], bib = (n, c) => `<i class="bib" style="--c:${css(c)};font-style:normal">${n}</i>`;
   const jacket = (c, n = '') => `<svg viewBox="0 0 64 60" aria-hidden="true"><g stroke="#14233f" stroke-width="2.200" stroke-linejoin="round"><path d="M21 8 11 14 3 40l10 4 5-14v26h28V30l5 14 10-4-8-26-10-6Z" fill="${css(c)}"/><path d="M21 8q11 9 22 0l-3-4q-8-3-16 0Z" fill="${css(c)}"/></g><path d="M18.500 31h27v4h-27zM5.500 34.500l9.300 3.700-1.200 3.600-9.300-3.700zM58.500 34.500l-9.300 3.700 1.200 3.600 9.300-3.700z" fill="#168aa3"/><path d="M18.500 35h27v2.600h-27z" fill="#fff3d6"/>${n === '' ? '<path d="M32 13v42" stroke="#14233f" stroke-width="1.800"/>' : `<rect x="21.500" y="17" width="21" height="22" rx="1.500" fill="#fff" stroke="#14233f" stroke-width="1.800"/><text x="32" y="34" text-anchor="middle" font-size="16" font-weight="800" fill="#14233f">${n}</text>`}</svg>`;
-  const WHY = { digits: 'The code is 6 numbers.', nobody: 'There’s no open room with that code. Check the numbers with your friend.', blocked: 'Found the room, but this Wi-Fi won’t let the two computers talk to each other. A phone hotspot usually works.',
-    unreachable: 'Can’t reach the room service. Check your internet; some school networks block it.' };
 
-  // ---- the race office ----
-  const choice = (what, list, on) => `<div class="choice" role="group">${list.map(([k, n]) => `<button class="lean" data-do="${what}" data-of="${k}" aria-pressed="${k === on}">${n}</button>`).join('')}</div>`;
-  const row = (name, what, list, on, about = '') => `<div class="pick"><h3>${name}</h3>${choice(what, list, on)}${about ? `<p class="soft">${about}</p>` : ''}</div>`, names = (o) => Object.entries(o).map(([k, x]) => [k, x.name ?? x]);
-  const runs = () => row('Course', 'run', names(course.RUNS), like.run, `${course.RUNS[like.run].about}.`), rules = () => row('Riding', 'style', names(real.STYLES), real.me.style, real.STYLES[real.me.style].about) + row('Weather', 'sky', Object.entries(weather.MODES), weather.me.mode, 'New snow makes the piste slippery.');
-  function draw() {
-    const inside = rooms.inside && rooms.code, open = !$('panel').hidden; text($('open'), inside ? `Room ${spaced(rooms.code)}` : play.round ? 'Menu' : 'Race'); $('open').classList.toggle('in', !!inside || !!play.round); show($('open'), !open);
-    if (!open) return;
-    const digits = ($('code')?.value ?? tried).replace(/\D/g, ''), called = $('name')?.value ?? me.name, focus = root.activeElement?.id, top = $('panel').scrollTop, tab = rooms.role || busy ? 'friends' : like.tab, crew = [me, ...rooms.riders.values()];
-    let h = `<header><h2>${busy || rooms.role ? (inside && !busy ? 'Your room' : busy) : 'Race'}</h2><button class="shut" data-do="shut" aria-label="Close">×</button></header>`;
-    if (busy) h += '<p class="soft">This takes a few seconds.</p><button class="go quiet lean" data-do="leave">Cancel</button>';
-    else if (rooms.role) {
-      const lead = rooms.role === 'host';
-      h += `<div class="bibs show" role="img" aria-label="Room code ${spaced(rooms.code ?? '')}">${bibs(rooms.code ?? '')}</div><p>${lead ? 'Friends open this same file, press Race and type this code.' : 'The host picks course, riding and weather, and starts the race. Until then, ride where you like.'}</p>
-        <ul class="crew">${crew.map((r) => `<li>${bib(r.id + 1, r.colour)}${esc(r === me ? `${me.name || 'You'} (you)` : r.name)}${lead && r !== me ? `<button class="text" data-do="kick" data-of="${r.id}" aria-label="Take ${esc(r.name)} out of the room">Remove</button>` : ''}</li>`).join('')}</ul>
-        ${lead ? (play.round ? '<button class="go quiet lean" data-do="end">Stop this race</button>' : `<div class="picks">${runs()}${rules()}</div><div class="stack"><button class="go lean" data-do="race">Start the race</button><button class="go quiet lean" data-do="tricks">Trick battle, 2 minutes</button></div>`) : ''}
-        <div class="row">${lead ? `<button class="text" data-do="lock" aria-pressed="${rooms.locked}">${rooms.locked ? 'Unlock the room' : 'Lock the room'}</button><button class="text" data-do="copy">Copy the code</button>` : ''}<button class="text" data-do="leave">${lead ? 'Close the room' : 'Leave the room'}</button></div>`;
-    } else {
-      h += `<div class="tabs" role="tablist"><button class="lean" role="tab" data-do="tab" data-of="friends" aria-selected="${tab === 'friends'}">With friends</button><button class="lean" role="tab" data-do="tab" data-of="alone" aria-selected="${tab === 'alone'}">On your own</button></div>`;
-      const looks = `<label class="field">Your name<input id="name" maxlength="14" autocomplete="off" spellcheck="false" placeholder="On your bib"></label><fieldset><legend>Your jacket</legend><div class="jackets">${COLOURS.map(([n], i) => `<button data-do="colour" data-of="${i}" aria-label="${n}" title="${n}" aria-pressed="${i === me.colour}">${jacket(i)}</button>`).join('')}</div></fieldset>`;
-      if (tab === 'friends') h += `${looks}<button class="go lean" data-do="host">Start a room</button><hr><label class="stack"><h3>Join a friend: type their code</h3><div class="bibs">${bibs(digits, true)}<input id="code" inputmode="numeric" autocomplete="off" maxlength="9" aria-label="Six-digit room code"></div></label>`;
-      else {
-        const b = play.runs.best[like.run];
-        h += `<div class="picks">${runs()}${row('Rivals', 'level', [['none', 'None'], ...names(rivals.LEVELS)], like.level)}${rules()}</div>
-          ${play.round ? '<button class="go quiet lean" data-do="end">Stop this race</button>' : '<div class="stack"><button class="go lean" data-do="solo">Start the race</button><div class="two"><button class="go quiet lean" data-do="learn">Learn to ride</button><button class="go quiet lean" data-do="alone">Trick run</button></div></div>'}
-          <div class="stack"><p>${b ? `Your best here is <b>${clock(b.time)}</b>. It rides along when you race again.` : 'Your first run here will be saved, so you can race it later.'}</p><div class="row">${b ? '<button class="text" data-do="save">Send it to a friend</button>' : ''}<button class="text" data-do="load">Race a friend’s run</button></div></div><hr>${looks}`;
-      }
-    }
-    h += `<hr><div class="stack">${song ? `<div id="song"><span>Playing: <b>${esc(song[0])}</b> by ${esc(song[1])}</span><button class="text" data-do="skip">Next</button></div>` : ''}<p class="soft">← →: edges. ↓: stop. ↑: tuck. Space: jump. ${real.me.style === 'arcade' ? 'Shift: boost. ' : ''}F: snowball. ${rooms.role ? '1 to 6: react. T: catch up with a friend. ' : ''}C: ride from your chair with the camera. M: music and sound.</p></div>`;
-    $('panel').innerHTML = h; $('panel').scrollTop = top;
-    if ($('name')) $('name').value = called; if ($('code')) $('code').value = digits; if (focus) $(focus)?.focus({ preventScroll: true });
-  }
-  const bibs = (c, typing) => [0, 1, 2, null, 3, 4, 5].map((i) => (i === null ? '<i class="space"></i>' : `<i class="${typing && i === c.length ? 'next' : ''}">${c[i] ?? ''}</i>`)).join('');
-  function open(on) { $('panel').hidden = !on; $('open').setAttribute('aria-expanded', on); if (on) { show($('end'), false); } draw(); if (!on) document.getElementById('view')?.focus(); side(); }
-  function named() { if (!$('name')) return; const v = $('name').value.trim(); me.name = v ? rooms.clean(v) : ''; keep('snow.name', me.name); if (!me.name) me.name = `Rider ${10 + Math.floor(Math.random() * 90)}`; }
-  async function going(words, f) { busy = words; draw(); try { await f; } finally { busy = ''; draw(); } }
-  const acts = {
-    shut: () => open(false), tab: (t) => { named(); like.tab = t; draw(); }, run: (k) => { like.run = k; keep('snow.run', k); draw(); }, level: (k) => { like.level = k; keep('snow.level', k); draw(); }, style: (k) => { real.me.style = k; keep('snow.style', k); draw(); }, sky: (k) => { weather.choose(k); draw(); },
-    learn: () => { named(); open(false); school.start(); }, pass: () => school.skip(), out: () => school.end(), colour: (i) => { me.colour = +i; keep('snow.colour', i); draw(); },
-    host: () => { named(); return going('Making your room', rooms.host()); },
-    async join() { tried = $('code').value; named(); await going('Joining', rooms.join(tried)); tried = ''; open(false); tell(`You’re in, with ${rooms.riders.size === 1 ? [...rooms.riders.values()][0].name : `${rooms.riders.size} others`}. The host starts the race.`, 6000); },
-    leave: () => { busy = ''; play.leave(); rooms.leave(); draw(); side(); },
-    copy: async () => { const c = rooms.code; try { await navigator.clipboard.writeText(c); } catch { const t = document.createElement('input'); t.value = c; $('panel').append(t); t.select(); document.execCommand('copy'); t.remove(); } tell('Code copied.', 2000); },
-    kick: (id) => rooms.kick(+id), lock: () => rooms.lock(!rooms.locked), skip: () => music.skip(),
-    race: () => { open(false); play.start('race', like.run); }, tricks: () => { open(false); play.start('tricks', like.run); }, end: () => { play.end(); draw(); },
-    solo: () => { named(); open(false); play.begin({ mode: 'race', run: like.run, level: like.level === 'none' ? null : like.level, ghost: play.runs.best[like.run] ?? null }); },
-    alone: () => { named(); open(false); play.begin({ mode: 'tricks', run: like.run }); }, again: () => { if (last) { show($('end'), false); play.begin(last); } },
-    save: async () => { const r = play.runs.best[like.run], a = document.createElement('a'); a.href = URL.createObjectURL(await play.bundle(r)); a.download = `${r.name} ${course.RUNS[r.run].name} ${clock(r.time).replace(':', '-')}.snowrun`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); tell('Send that file to a friend. They race it with “Race a friend’s run”.', 6000); },
-    load: () => { const i = Object.assign(document.createElement('input'), { type: 'file', accept: '.snowrun' }); i.onchange = async () => { if (!i.files[0]) return; try { const run = await play.unbundle(i.files[0]); named(); open(false); last = { mode: 'race', run: run.run, ghost: { ...run, counts: true } }; play.begin(last); } catch (e) { tell(e.message); } }; i.click(); },
-    chair: () => { chair.toggle(); if (chair.me.state !== 'off') open(false); }, ride: () => chair.go(), centre: () => chair.again(),
-    toss: () => { play.toss(); }, hop: () => play.hop(), faces: () => show($('faces'), $('faces').hidden), face: (i) => { play.react(+i); show($('faces'), false); }, close: () => show($('end'), false),
-  };
-  let last = null;
-  const wrong = (err) => { if (err.message !== 'left') tell(WHY[err.message] ?? err.message, 7000); };
-  root.addEventListener('click', async (e) => {
-    const b = e.target.closest('button'); if (!b || b.disabled) return;
-    if (b.id === 'open') return open(true);
-    try { await acts[b.dataset.do]?.(b.dataset.of); } catch (err) { wrong(err); }
-    if (!b.closest('#panel') || $('panel').hidden) document.getElementById('view')?.focus(); // back to the ride's keys
-  });
-  root.addEventListener('input', (e) => {
-    if (e.target.id !== 'code') return;
-    const d = e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6); e.target.closest('.bibs').querySelectorAll('i').forEach((i) => i.remove()); e.target.insertAdjacentHTML('beforebegin', bibs(d, true));
-    if (d.length === 6) acts.join().catch((err) => { wrong(err); $('code')?.select(); }); // nothing more to press
-  });
-  root.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (!$('end').hidden) show($('end'), false); else open(false); } else if (e.key === 'Enter' && e.target.id === 'name') e.target.blur(); });
   const press = (on) => (e) => { play.boost.held = on; if (on) e.preventDefault(); }; $('boost').addEventListener('pointerdown', press(true)); for (const t of ['pointerup', 'pointercancel', 'pointerleave']) $('boost').addEventListener(t, press(false));
 
   // ---- over the picture ----
@@ -137,17 +67,17 @@
     show($('bar'), riding && crowd); if (!riding || !crowd) show($('faces'), false);
     if (riding && crowd && !$('bar').children.length) { $('bar').innerHTML = '<button class="lean" data-do="toss">Snowball<kbd>F</kbd></button><button class="lean" data-do="faces">React<kbd>1–6</kbd></button><button class="lean" data-do="hop">Catch up<kbd>T</kbd></button>'; $('faces').innerHTML = play.EMOJI.map((f, i) => `<button data-do="face" data-of="${i}" aria-label="React ${i + 1}">${f}</button>`).join(''); }
     show($('tower'), on && (r ? rows.length > 1 : crowd)); map(); if ($('tower').hidden) return;
-    const list = r ? rows.map((x) => ({ ...x, v: r.mode === 'tricks' ? x.points.toLocaleString('en') : x.done !== null ? clock(x.done) : x.gap === null ? '' : x.gap === 0 ? (x === rows[0] ? 'Leader' : '+0.0') : `+${x.gap.toFixed(1)}` }))
+    const list = r ? rows.map((x) => ({ ...x, v: x.out !== null ? 'Out' : r.mode === 'tricks' ? x.points.toLocaleString('en') : x.done !== null ? clock(x.done) : x.gap === null ? '' : x.gap === 0 ? (x === rows[0] ? 'Leader' : '+0.0') : `+${x.gap.toFixed(1)}` }))
       : [{ id: me.id, me: true, name: me.name || 'You', colour: me.colour, bib: me.id + 1, v: '' }, ...[...rooms.riders.values()].map((x) => { const s = riders.shown.get(x.id); return { ...x, bib: x.id + 1, v: s?.body && s.far < 5000 ? `${Math.round(s.far / 5) * 5} m` : '' }; })];
-    html($('tower'), list.map((x) => `<li class="lean${x.me ? ' me' : ''}">${bib(x.bib, x.colour)}<b>${esc(x.name)}</b><span>${x.v}</span></li>`).join(''));
+    html($('tower'), list.map((x) => `<li class="lean${x.me ? ' me' : ''}${r && x.out !== null ? ' out' : ''}"${r?.teams ? ` style="--t:${css(x.colour)}"` : ''}>${bib(x.bib, x.colour)}<b>${esc(x.name)}</b>${r?.lives && x.out === null ? `<i class="hearts">${'♥'.repeat(Math.min(5, x.lives))}</i>` : ''}<span>${x.v}</span></li>`).join(''));
   }
   function results(o) {
-    const { mode, rows, best, time, record, ghost, level } = o, solo = !rooms.role, mine = rows.findIndex((r) => r.me), tr = mode === 'tricks', val = (r) => (tr ? `${r.points.toLocaleString('en')} points` : r.time !== null ? `${r.about ? '~' : ''}${clock(r.time)}` : r.left > 0 ? `${(r.left / 1000).toFixed(1)} km to go` : 'still riding');
-    last = solo ? { mode, run: o.run, level, ghost: ghost?.counts ? ghost : play.runs.best[o.run] ?? null } : null;
-    const title = tr ? (rows.length > 1 ? `${mine === 0 ? 'You win' : `${esc(rows[0].name)} wins`} the trick battle` : `${rows[0].points.toLocaleString('en')} points`) : time === null && solo ? 'Race stopped' : rows.length > 1 ? (mine === 0 ? 'You win!' : `You finished ${nth(mine + 1)}`) : 'Finished';
-    const under = tr ? (rows[mine]?.trick ? `Your best trick: ${esc(rows[mine].trick)}` : 'Jump, spin, flip and grab for points') : `${course.RUNS[o.run].name}${time !== null ? `, ${clock(time)}${record ? '. A new best!' : best !== null && best < time ? `. Your best is ${clock(best)}` : ''}` : ''}`;
-    const top = rows.length > 1 && !(time === null && solo && !tr) ? [1, 0, 2].map((i) => (rows[i] ? `<div>${jacket(rows[i].colour, rows[i].bib)}<b>${esc(rows[i].name)}</b><span>${val(rows[i])}</span><div class="step" style="--c:${css(rows[i].colour)};height:${[92, 66, 48][i]}px">${i + 1}</div></div>` : '<div></div>')).join('') : '';
-    $('end').innerHTML = `<header><h2>${title}</h2><p class="soft">${under}</p></header>${top ? `<div class="podium">${top}</div>` : ''}${rows.length > 3 ? `<ol class="rest">${rows.slice(3).map((r, i) => `<li class="${r.me ? 'me' : ''}"><em>${nth(i + 4)}</em>${bib(r.bib, r.colour)}${esc(r.name)}<span>${val(r)}</span></li>`).join('')}</ol>` : ''}<div class="buttons">${rooms.role === 'guest' ? '' : `<button class="go lean" data-do="${solo ? 'again' : mode}">Again</button>`}<button class="go quiet lean" data-do="close">${rooms.role === 'guest' ? 'Close' : 'Ride on'}</button></div>`;
+    const { mode, rows, best, time, record, ghost, teams } = o, solo = !rooms.role, mine = rows.findIndex((r) => r.me), tr = mode === 'tricks', out = rows[mine]?.out !== null && mine >= 0, val = (r) => (tr ? `${r.points.toLocaleString('en')} points` : r.out !== null ? 'out' : r.time !== null ? `${r.about ? '~' : ''}${clock(r.time)}` : r.left > 0 ? `${(r.left / 1000).toFixed(1)} km to go` : 'still riding');
+    const early = time === null && solo && !tr && rows.length < 2, won = teams ? teams[0] : null;
+    const title = won ? `Team ${won.name} wins${tr ? ' the trick battle' : ''}!` : tr ? (rows.length > 1 ? `${mine === 0 ? 'You win' : `${esc(rows[0].name)} wins`} the trick battle` : `${rows[0].points.toLocaleString('en')} points`) : early ? (out ? 'Out of lives' : 'Race stopped') : rows.length > 1 ? (mine === 0 ? 'You win!' : out ? `${esc(rows[0].name)} wins. You were out.` : time === null ? `${esc(rows[0].name)} beat the course first` : `You finished ${nth(mine + 1)}`) : 'Finished';
+    const under = tr ? (rows[mine]?.trick ? `Your best trick: ${esc(rows[mine].trick)}` : 'Jump, spin, flip and grab for points') : `${o.run === 'own' ? 'Your own course' : course.RUNS[o.run].name}${time !== null ? `, ${clock(time)}${record ? '. A new best!' : best !== null && best < time ? `. Your best is ${clock(best)}` : ''}` : ''}`;
+    const top = rows.length > 1 && !early ? [1, 0, 2].map((i) => (rows[i] ? `<div>${jacket(rows[i].colour, rows[i].bib)}<b>${esc(rows[i].name)}</b><span>${val(rows[i])}</span><div class="step" style="--c:${css(rows[i].colour)};height:${[92, 66, 48][i]}px">${i + 1}</div></div>` : '<div></div>')).join('') : '';
+    $('end').innerHTML = `<header><h2>${title}</h2><p class="soft">${under}</p></header>${teams ? `<ol class="teams">${teams.map((t, i) => `<li style="--c:${css(t.colour)}"><b>${i + 1}. ${t.name}</b><span>${t.names.map(esc).join(', ')}</span><em>${t.points.toLocaleString('en')}</em></li>`).join('')}</ol>` : ''}${top ? `<div class="podium">${top}</div>` : ''}${rows.length > 3 ? `<ol class="rest">${rows.slice(3).map((r, i) => `<li class="${r.me ? 'me' : ''}"><em>${nth(i + 4)}</em>${bib(r.bib, r.colour)}${esc(r.name)}<span>${val(r)}</span></li>`).join('')}</ol>` : ''}<div class="buttons">${rules.leads ? '<button class="go lean" data-do="again">Again</button>' : ''}<button class="go quiet lean" data-do="close">${rules.leads ? 'Ride on' : 'Close'}</button></div>`;
     show($('end'), true); draw(); side();
   }
   function round() { show($('end'), false); if (!$('panel').hidden) open(false); draw(); side(); }
@@ -182,38 +112,40 @@
     for (let i = faces.length - 1; i >= 0; i--) { const { id, f } = faces[i], t = tags.get(id); if (!f.isConnected) { faces.splice(i, 1); continue; } const at = t && !t.e.hidden ? t.at : [innerWidth / 2, innerHeight * .3]; f.style.transform = `translate(${at[0].toFixed(1)}px,${(at[1] - 34).toFixed(1)}px) translate(-50%,-100%)`; }
     const clear = $('panel').hidden && $('end').hidden; show($('strip'), !!r?.on && clear);
     if (r?.on) {
-      const s = play.score(me.id), t = (now - r.go) / 1000, n = play.standing().length; html($('place'), r.mode === 'tricks' ? `${s.points.toLocaleString('en')}` : n > 1 && r.place ? `${r.place}<small>${nth(r.place).replace(/\d+/, '')} of ${n}</small>` : `<small>${course.RUNS[r.run].name.split(' ')[0]}</small>`);
-      text($('time'), r.mode === 'tricks' ? clock(Math.max(0, play.limit - t)).slice(0, -1) : s.done !== null ? clock(s.done) : clock(t).slice(0, -1));
+      const s = play.score(me.id), t = (now - r.go) / 1000, n = play.standing().length; html($('place'), r.mode === 'tricks' ? `${s.points.toLocaleString('en')}` : s.out !== null ? '<small>Out</small>' : n > 1 && r.place ? `${r.place}<small>${nth(r.place).replace(/\d+/, '')} of ${n}</small>` : `<small>${course.RUNS[r.run].name.split(' ')[0]}</small>`);
+      show($('lives'), !!r.lives && s.out === null); if (r.lives) text($('lives'), `♥ ${s.lives}`);
+      text($('time'), r.mode === 'knockout' && s.done === null ? `Next out ${Math.max(0, Math.ceil(r.cut - t))}` : r.mode === 'tricks' ? clock(Math.max(0, play.limit - t)).slice(0, -1) : s.done !== null ? clock(s.done) : clock(t).slice(0, -1));
     }
     const { boost } = play, dash = riding && clear && (!!r || rooms.inside || real.on || boost.kick > .02 || boost.held) && !game.ride.seat; show($('dash'), dash); show($('boost'), !real.on); show($('edge'), real.on); lesson();
     if (dash && real.on) edge(now);
-    if (dash) { html($('speed'), `${Math.round((game.ride.speed || 0) * 3.6)}<small>km/h</small>`); const b = $('boost'); b.style.setProperty('--full', boost.full.toFixed(3)); b.classList.toggle('on', boost.on); b.classList.toggle('draft', boost.draft && !boost.on); text(b, boost.draft && !boost.on ? 'Slipstream' : 'Boost'); }
+    if (dash) { const [v, unit] = settings.speed(game.ride.speed || 0); html($('speed'), `${v}<small>${unit}</small>`); const b = $('boost'); b.style.setProperty('--full', boost.full.toFixed(3)); b.classList.toggle('on', boost.on); b.classList.toggle('draft', boost.draft && !boost.on); text(b, boost.draft && !boost.on ? 'Slipstream' : 'Boost'); }
     const rush = $('rush').style; rush.opacity = (boost.kick * .75).toFixed(2); if (boost.kick > .02) rush.transform = `rotate(${(now * .37 % 5).toFixed(2)}deg)`;
     if (game.play.mode === 'body' && game.body.pose && game.body.frames !== read) { read = game.body.frames; mirror.take(game.body.pose.w, game.body.pose.p, now); }
-    if (now - listed > 200) { listed = now; side(); }
+    if (now - listed > 200) { listed = now; side(); show($('fps'), settings.me.fps === 'on'); if (settings.me.fps === 'on') text($('fps'), `${settings.rate} fps`); }
   }
   let read = 0;
   addEventListener('keydown', (e) => { // before the game hears of it
     if (!game || e.composedPath().includes(host)) return;
-    if (e.key === 'Shift') { play.boost.held = true; return; }
-    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || game.flow.state === 'title') return;
-    const n = /^Digit([1-6])$/.exec(e.code)?.[1], f = { KeyF: () => play.toss(), KeyC: () => chair.toggle(), ...(rooms.inside && { KeyT: () => play.hop() }) }[e.code] ?? (n && rooms.inside ? () => play.react(n - 1) : null);
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { play.boost.held = true; return; }
+    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return; if (e.code === 'Tab') { e.preventDefault(); e.stopImmediatePropagation(); open($('panel').hidden); return; } if (game.flow.state === 'title') return;
+    const n = /^Digit([1-6])$/.exec(e.code)?.[1], f = { KeyF: () => play.toss(), KeyC: () => chair.toggle(), KeyV: () => settings.next(), ...(rooms.inside && { KeyT: () => play.hop() }) }[e.code] ?? (n && rooms.inside ? () => play.react(n - 1) : null);
     if (f) { e.preventDefault(); e.stopImmediatePropagation(); f(); }
   }, true);
-  addEventListener('keyup', (e) => { if (e.key === 'Shift') play.boost.held = false; }, true); addEventListener('blur', () => { play.boost.held = false; });
+  addEventListener('keyup', (e) => { if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') play.boost.held = false; }, true); addEventListener('blur', () => { play.boost.held = false; });
   rooms.on('change', () => { draw(); side(); });
-  rooms.on('came', (r) => { if (rooms.role === 'host' || (rooms.inside && !busy)) tell(`${r.name} is here!`); });
-  rooms.on('ended', (why) => tell(WHY[why] ?? why, 7000));
+  rooms.on('came', (r) => { if (rooms.role === 'host' || rooms.inside) tell(`${r.name} is here!`); });
+  rooms.on('ended', (why) => tell(why, 7000));
 
   // ---- where the game calls us. Whatever goes wrong in here must not stop the ride ----
   const guard = (what, f) => { let n = 0; return (...a) => { if (n > 30) return undefined; try { return f(...a); } catch (e) { if (!n++) console.error(`${what}:`, e); return undefined; } }; };
-  const parts = [guard('weather', () => weather.frame(performance.now())), guard('riders', () => play.frame()), guard('hud', () => game && hud()), guard('scan', () => scan(performance.now()))];
-  Snow.ready = guard('ready', (g, shader) => { game = Snow.game = g; riders.ready(g, shader); course.ready(g, shader); rivals.ready(g); music.ready(g); weather.ready(g); real.ready(g); crash.ready(g); play.ready(g); chair.ready(g); draw(); });
+  const parts = [guard('weather', () => weather.frame(performance.now())), guard('riders', () => play.frame()), guard('view', () => settings.frame(performance.now())), guard('hud', () => game && hud()), guard('scan', () => scan(performance.now()))];
+  Snow.ready = guard('ready', (g, shader) => { game = Snow.game = g; riders.ready(g, shader); Snow.people.ready(g); course.ready(g, shader); rivals.ready(g); music.ready(g); weather.ready(g); real.ready(g); crash.ready(g); settings.ready(g); play.ready(g); chair.ready(g); draw(); });
   Snow.frame = () => { for (const f of parts) f(); };
   Snow.steer = guard('steer', (f, how) => { if (!game) return; crash.before(); if (how === 'keys') chair.steer(f); real.steer(f, how); });
   Snow.step = guard('steps', (dt, f) => { chair.after(f); real.after(dt); play.step(dt, f); if (game) crash.step(dt); });
   Snow.pose = guard('mirror', (l, dt, ride, rig) => { const sits = /^(find|meet|on)$/.test(chair.me.state); if (sits || game?.play.mode === 'body') mirror.apply(l, dt, ride, rig, sits); });
-  Snow.ui = { tell, count, trick, split, finish, passed, splat, emoji, results, round, song: (n, by) => { song = [n, by]; tell(`Now playing: ${n} by ${by}`, 3500); draw(); }, refresh: () => { draw(); side(); } };
-  document.body.append(host); draw();
+  Snow.ui = { tell, count, trick, split, finish, passed, splat, emoji, results, round, song: (n, by) => { Snow.page.song = [n, by]; tell(`Now playing: ${n} by ${by}`, 3500); draw(); }, refresh: () => { draw(); side(); } };
+  Snow.page = { root, $, show, text, html, esc, spaced, css, bib, jacket, kept, keep, pick, tell, side, song: null };
+  document.body.append(host);
   document.querySelector('.way.desk')?.addEventListener('click', () => chair.start());
 })();

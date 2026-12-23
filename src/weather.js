@@ -10,7 +10,7 @@
   const theirs = () => rooms.role === 'guest';
   function set(want, say = true) { want = fit(want); if (want === me.want) return; const more = want > me.want; me.want = want; if (say && more !== told) { told = more; ui()?.tell(more ? 'It’s starting to snow. The piste gets slippery: brake early.' : 'The snow is stopping. The grip comes back.', 5000); } share(); }
   const share = () => { if (rooms.role === 'host') rooms.send({ k: 'sky', want: me.want, now: Math.round(me.now * 100) / 100, lies: Math.round(me.lies * 100) / 100 }); };
-  function choose(mode) { if (!MODES[mode] || theirs()) return; me.mode = mode; if (mode === 'snow') set(.9); else if (mode === 'clear') set(0); else { wait = 20 + Math.random() * 40; if (me.want) wait += 30; } }
+  function choose(mode) { if (!MODES[mode] || theirs() || (mode === me.mode && game)) return; me.mode = mode; if (!game) return; if (mode === 'snow') set(.9); else if (mode === 'clear') set(0); else { wait = 20 + Math.random() * 40; if (me.want) wait += 30; } }
 
   function pass(dt) { // time goes by
     const riding = game.flow.state !== 'title';
@@ -38,7 +38,7 @@
 
   // ---- what the eye sees: the game asks once a picture, after it has worked out its own light ----
   const sky = {
-    get flakes() { return me.now; },
+    get flakes() { return me.now * ((Snow.power?.level ?? 1) ? 1 : .45); }, // fewer for a weak computer
     light(u, y, soft) {
       const w = me.now ** .8; if (w < .003) return;
       const grey = (v, k, up) => { const m = (v.x + v.y + v.z) / 3 * up; v.set(v.x + (m * .96 - v.x) * k, v.y + (m - v.y) * k, v.z + (m * 1.05 - v.z) * k); };

@@ -63,7 +63,7 @@
     if (s !== 'ride') { open = 750; vol = .62; } else if (r.down > 0) { open = 380; vol = .8; } else if (air) { open = 620; vol = .85; } else if (held) { open = 900 + 5200 * Math.max(0, 1 - (want ? want.go - now : 0) / 4200) ** 2; vol = .9; } else if (v < 11) open = 1500 + (OPEN - 1500) * (Math.max(0, v - 2) / 9) ** 2;
     if (now - landed < 900) { open = OPEN; vol = 1.12; }
     if (Snow.play?.boosting) vol *= 1.08;
-    const c = ctx.currentTime, F = Math.log(open), G = on ? LOUD * vol : 0; if (Math.abs(F - cut) > .02) { filter.frequency.setTargetAtTime(open, c, F > cut ? .045 : .13); cut = F; } if (Math.abs(G - loud) > .004) { bus.gain.setTargetAtTime(G, c, G > loud ? .06 : .16); loud = G; }
+    const c = ctx.currentTime, F = Math.log(open), G = on ? LOUD * vol * (Snow.settings?.me.music ?? .8) / .8 : 0; if (Math.abs(F - cut) > .02) { filter.frequency.setTargetAtTime(open, c, F > cut ? .045 : .13); cut = F; } if (Math.abs(G - loud) > .004) { bus.gain.setTargetAtTime(G, c, G > loud ? .06 : .16); loud = G; }
   }
   for (const t of ['pointerup', 'keydown', 'touchend']) addEventListener(t, () => { if (!ctx) { wake(); if (ctx && !now_) play(0); } }, { capture: true, passive: true });
   Snow.music = { TRACKS, play, race, skip, frame, ready(g) { game = g; if (dead >= TRACKS.length) give(); }, get track() { return now_; }, get level() { return { cut: Math.exp(cut), loud, quiet, state: ctx?.state, at: now_?.el.currentTime }; }, get ctx() { return ctx; } };

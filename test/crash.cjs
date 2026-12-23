@@ -1,7 +1,7 @@
 // Running into somebody: both go down, slide, get up and ride on. With the computer's riders, stepped by hand; what a friend's screen says is played by a message.
 const { launch, open, look, ok, done, fail } = require('./mountain.cjs');
 (async () => {
-  const b = await launch(), p = await open(b, { blind: true });
+  const b = await launch(), p = await open(b, { blind: true, until: 'people and lifts' }); // the lifts are still being built when the ride is open already, and with a made-up graphics card that stops everything for seconds
   await p.evaluate(() => { window.at = (s, k = 0) => { const q = Snow.course.spot(s); return [q.x - q.dz * k, q.z + q.dx * k, Math.atan2(q.dx, -q.dz)]; }; Snow.play.begin({ mode: 'race', run: 'sprint', level: 'medium' }); });
   await p.waitForFunction(() => Snow.game.flow.state === 'ride', null, { timeout: 20000, polling: 100 });
   const meet = (mine, theirs, gap) => p.evaluate(async ([mine, theirs, gap]) => { // we come from behind, straight at one of them; the others are far away
@@ -21,7 +21,7 @@ const { launch, open, look, ok, done, fail } = require('./mountain.cjs');
   const told = await p.evaluate(async () => { // a friend's screen has seen it
     Snow.play.stop(); const { rooms, riders } = Snow, g = Snow.game, me = g.ride; me.place(...at(700), 10); Snow.crash.clear = 0; await new Promise((ok) => setTimeout(ok, 100));
     riders.add({ id: 4, name: 'Mo', colour: 2, bib: 5 }); riders.shown.get(4).body = { pos: me.pos.clone(), vel: me.vel.clone().multiplyScalar(2), there: false, group: { visible: false }, hide() {} }; riders.shown.get(4).track = { at: () => null };
-    rooms.tell('message', { k: 'crash', at: rooms.me.id, v: [me.vel.x * 2, me.vel.y, me.vel.z * 2] }, 4); await new Promise((ok) => setTimeout(ok, 250)); const fell = me.down > 0; riders.shown.delete(4); return fell;
+    rooms.tell('message', { k: 'crash', at: rooms.me.id, v: [me.vel.x * 2, me.vel.y, me.vel.z * 2] }, 4); for (let i = 0; i < 60 && !(me.down > 0); i++) await new Promise((ok) => setTimeout(ok, 50)); const fell = me.down > 0; riders.shown.delete(4); return fell;
   }); ok(told, 'told by the other screen, we fall, too');
   ok(!p.errs.length, 'no errors'); await done(b);
 })().catch(fail);

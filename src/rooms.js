@@ -4,12 +4,12 @@
 // from then on they talk directly (WebRTC). Every guest is connected to the host, who passes things on to everybody else.
 (() => {
   const Snow = window.Snow ??= {};
-  const MOST = 10, VERSION = 1, HEAD = 24, ROOM = 'snowbody-room-';
+  const MOST = 10, VERSION = 2, HEAD = 24, ROOM = 'snowbody-room-';
   const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' },
     { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }] }; // PeerJS's own defaults
-  const PASSED = new Set(['done', 'trick', 'ball', 'hit', 'emoji', 'crash']); // what guests may tell everybody
+  const PASSED = new Set(['done', 'trick', 'ball', 'hit', 'emoji', 'crash', 'life', 'look']), ASKED = new Set(['lead', 'key']), SAID = new Set(['go', 'over', 'sky', 'rules', 'cut', 'nokey']); // what they may ask the host; what only the host says // what guests may tell everybody
 
-  const me = { id: 0, name: '', colour: 0, at: null }, riders = new Map(); // everybody else: id -> { id, name, colour }
+  const me = { id: 0, name: '', colour: 0, wears: [], at: null }, riders = new Map(); // everybody else: id -> { id, name, colour, look }; look, wears: a few small numbers, whatever they mean
   let clock = null; // how far the host's clock is ahead of ours, and how long that answer took
   let role = null, code = null, locked = false, links = [], peer = null, joining = null, inside = false, visit = 0; // visit: anything still on its way from an earlier one is dropped
 
@@ -17,6 +17,7 @@
   const on = (type, f) => { if (!ears.has(type)) ears.set(type, []); ears.get(type).push(f); };
   const tell = (type, ...a) => { for (const f of ears.get(type) ?? []) f(...a); };
   const clean = (s) => String(s ?? '').replace(/[\u0000-\u001f\u007f<>&"]/g, '').trim().slice(0, 14) || 'Rider';
+  const few = (a) => (Array.isArray(a) ? a.slice(0, 8).map((x) => (Number.isInteger(x) && x >= 0 && x < 64 ? x : 0)) : []);
   const dice = (n) => [...crypto.getRandomValues(new Uint32Array(n))].map((x) => x % 10).join('');
   const normal = (s) => { const c = String(s ?? '').replace(/\D/g, ''); return c.length === 6 ? c : null; };
 
@@ -34,7 +35,7 @@
         const s = l.pc.connectionState; clearTimeout(l.away);
         if (/failed|closed/.test(s)) lost(l); else if (s === 'disconnected') l.away = setTimeout(() => lost(l), 8000);
       });
-      if (role === 'guest') l.say({ k: 'hello', v: VERSION, name: me.name, colour: me.colour });
+      if (role === 'guest') l.say({ k: 'hello', v: VERSION, name: me.name, colour: me.colour, look: me.wears });
       else setTimeout(() => { if (l.id === null) drop(l); }, 10000); // never said who they are
       setTimeout(async () => { // through somebody else's relay we ask for less
         try {
@@ -131,7 +132,7 @@
   function came(r) {
     const id = r?.id, c = r?.colour;
     if (!Number.isInteger(id) || id < 0 || id >= MOST || id === me.id || riders.has(id)) return;
-    const rider = { id, name: clean(r.name), colour: Number.isInteger(c) && c >= 0 && c < MOST ? c : 0 };
+    const rider = { id, name: clean(r.name), colour: Number.isInteger(c) && c >= 0 && c < MOST ? c : 0, look: few(r.look) };
     riders.set(id, rider); tell('came', rider);
   }
   function gone(id, say) { const r = riders.get(id); if (!r) return; riders.delete(id); tell('gone', r, say); if (role === 'host') all({ k: 'bye', id }); }
@@ -155,11 +156,12 @@
       const worn = new Set([me, ...riders.values()].map((r) => r.colour)); // a jacket colour each
       let colour = Number.isInteger(m.colour) && m.colour >= 0 && m.colour < MOST ? m.colour : 0;
       for (let i = 0; worn.has(colour) && i < MOST; i++) colour = i;
-      const show = ({ id, name, colour }) => ({ id, name, colour });
+      const show = ({ id, name, colour, look, wears }) => ({ id, name, colour, look: wears ?? look });
       l.say({ k: 'welcome', id, colour, riders: [show(me), ...[...riders.values()].map(show)] });
-      l.id = id; came({ id, name: m.name, colour }); all({ k: 'join', ...show(riders.get(id)) }, l); tell('change');
+      l.id = id; came({ id, name: m.name, colour, look: m.look }); all({ k: 'join', ...show(riders.get(id)) }, l); tell('change');
     } else if (m.k === 'ping') { if (Number.isFinite(m.a)) l.say({ k: 'pong', a: m.a, b: performance.now() }); }
-    else if (PASSED.has(m.k)) { m.from = l.id; tell('message', m, l.id); all(m, l); }
+    else if (ASKED.has(m.k)) tell('message', m, l.id);
+    else if (PASSED.has(m.k)) { if (m.k === 'look') { m.look = few(m.look); riders.get(l.id).look = m.look; } m.from = l.id; tell('message', m, l.id); all(m, l); }
   }
   function fromHost(m) {
     if (m.k === 'no') return end(typeof m.why === 'string' ? m.why.slice(0, 120) : 'The room has closed.');
@@ -173,7 +175,7 @@
     else if (m.k === 'pong') answered(m);
     else if (m.k === 'join') { came(m); tell('change'); }
     else if (m.k === 'bye') { gone(m.id, true); tell('change'); }
-    else if (m.k === 'go' || m.k === 'over' || m.k === 'sky') tell('message', m, 0);
+    else if (SAID.has(m.k)) tell('message', m, 0);
     else if (PASSED.has(m.k) && riders.has(m.from)) tell('message', m, m.from);
   }
   const send = (m) => { if (role === 'host') all({ ...m, from: 0 }); else if (inside) links[0]?.say(m); };

@@ -5,7 +5,7 @@
   // The jacket keeps its folds and seams and gets another colour; how bright, in the scene's own light. The first is the one it came with.
   const COLOURS = [['Orange', '#ef7a2f', null], ['Blue', '#3b82f6', [.05, .2, .8]], ['Green', '#2fa84f', [.05, .42, .1]], ['Pink', '#ec5a97', [.85, .15, .42]], ['Yellow', '#fcc419', [.9, .58, .04]],
     ['Purple', '#8b5cf6', [.27, .09, .68]], ['White', '#f4f6f8', [.86, .88, .92]], ['Black', '#3f4650', [.035, .037, .045]], ['Red', '#e03131', [.62, .03, .03]], ['Teal', '#12b5b0', [.04, .5, .5]]];
-  let game = null, Shader = null, V3, V4, Quat, M4, Group, said = [], hung = [], loose = [], spare = [], worn = null, at = null, threads = null; // threads: the points of our own scarf and hair
+  let game = null, Shader = null, V3, V4, Quat, M4, Group, probe = null, said = [], hung = [], loose = [], spare = [], worn = null, at = null, threads = null; // threads: the points of our own scarf and hair
 
   function ready(g, shader) {
     game = g; Shader = shader;
@@ -84,8 +84,9 @@
     function dress(m) {
       const u = m.uniforms, own = {};
       if (m.name === 'jacket' && u?.uDye) own.uDye = { value: dye };
+      if (u?.uLook) own.uLook = { value: u.uLook.value.map((x) => x.clone()) };
       if (u?.uLoose) { cloth ??= Float32Array.from(u.uLoose.value); own.uLoose = { value: cloth }; }
-      if (!own.uDye && !own.uLoose) return m;
+      if (!own.uDye && !own.uLoose && !own.uLook) return m;
       const kept = m.userData; let c; // the same shader, so there is nothing new for the graphics card to build; whatever the scene sets stays shared
       m.uniforms = {}; m.userData = {}; try { c = m.clone(); } finally { m.uniforms = u; m.userData = kept; }
       c.uniforms = { ...u, ...own }; c.userData = kept;
@@ -111,27 +112,30 @@
         }
       }
     }
-    const plank = copy(src.children[1]), shade = blot(skins.children[0]);
+    const plank = copy(src.children[1]), shade = blot(skins.children[0]), { people } = Snow; let person = null, look = null;
     group.add(inner, plank, shade.mesh); group.visible = false; game.parts.scene.add(group);
     function follow(far) { // the rider's parts arrive one after the other, and change with how near we are
-      for (const m of skins.children) if (!pairs.has(m)) inner.add(copy(m));
+      for (const m of skins.children) if (!pairs.has(m) && !m.userData.person) inner.add(copy(m));
+      if (look && people?.there) { person ??= new people.Person(inner, skeleton, false); if (person.look !== look) person.wear(look, look.coat); } const known = !!look && !!person && person.show(far);
       for (const m of src.children[1].children) if (!pairs.has(m)) plank.add(copy(m));
       for (const [m, p] of pairs) {
         if (!m.parent) { p.c.removeFromParent(); pairs.delete(m); continue; }
         if (!m.isMesh) continue;
         const shapes = m.userData.shapes, shape = shapes && far > 14 ? shapes[Math.max(shapes.indexOf(m.geometry), shapes.length - (far > 40 ? 1 : 2))] ?? m.geometry : m.geometry;
         if (p.c.geometry !== shape) p.c.geometry = shape;
-        if (p.from !== m.material) { p.from = m.material; p.c.material = dress(m.material); }
-        p.c.visible = m.visible;
+        if (p.from !== m.material) { p.from = m.material; p.c.material = dress(m.material); p.dressed = null; }
+        p.c.visible = m.visible && (!known || people.stays(m, look)); if (known && p.dressed !== look && p.c.material.uniforms?.uLook) { p.dressed = look; people.dress({ userData: m.userData, material: p.c.material }, person); }
       }
     }
     return {
       group, pos: group.position, vel: new V3(),
-      wear(colour) { const c = COLOURS[colour]?.[2]; dye.set(...(c ?? [0, 0, 0]), c ? 1 : 0); },
-      hide() { group.visible = this.there = false; }, there: false,
+      wear(colour, who) { const c = COLOURS[colour]?.[2]; dye.set(...(c ?? [0, 0, 0]), c ? 1 : 0); look = who ? { ...who, coat: c } : null; },
+      hide() { group.visible = this.there = false; }, there: false, lift: 0,
       pose({ a, b, k }, cam) {
         const pos = group.position.set(...[0, 1, 2].map((i) => a.pos[i] + (b.pos[i] - a.pos[i]) * k)), far = pos.distanceTo(cam.position);
         const dt = (b.t - a.t) / 1000; if (b.vel) this.vel.set(...b.vel); else if (dt > 0) this.vel.set(...[0, 1, 2].map((i) => (b.pos[i] - a.pos[i]) / dt)); else this.vel.set(0, 0, 0);
+        if (far < 90) { probe ??= new game.ride.constructor(game.terrain, game.things); probe.ground(pos.x, pos.z); const under = b.flags & 14 ? 0 : Math.max(0, Math.min(.36, game.terrain.height(pos.x, pos.z) + probe.deep - .045 - pos.y)); this.lift += (under - this.lift) * .2; } else this.lift = 0;
+        group.position.y += this.lift; // only our own board presses a track into the snow we see: the others ride on top of it, or their boards would be buried
         this.there = far < 1500 && pos.distanceTo(game.rider.group.position) > NEAR; group.visible = this.there && far > 2.3; // nobody stands inside anybody else, or right before the camera
         if (!group.visible) return far;
         follow(far);
@@ -178,21 +182,22 @@
   }
 
   // ---- who is shown ----
+  const coats = new Map(); // id -> the colour they have to wear for now: a team's
   const shown = new Map(); // id -> { id, name, colour, track, body, far }
   function add(r) { remove(r.id); shown.set(r.id, { ...r, track: new Track(), body: null, far: Infinity }); }
   function remove(id) { const r = shown.get(id); if (!r) return; if (r.body) { r.body.hide(); spare.push(r.body); } shown.delete(id); } // the next one gets it
   function frame(now) {
-    const cam = game.chase.cam, mine = Snow.rooms.me.colour;
+    const cam = game.chase.cam, { me } = Snow.rooms, mine = coats.get(me.id) ?? me.colour;
     if (worn !== mine) { // our own jacket, too
       const m = jacket(), c = COLOURS[mine][2];
       if (m) { m.uniforms.uDye.value.set(...(c ?? [0, 0, 0]), c ? 1 : 0); worn = mine; }
     }
-    if (!shown.size) return;
+    Snow.people?.frame(); if (!shown.size) return;
     hang();
     for (const r of shown.values()) {
       const at = r.track.at(now);
       if (!at) { r.body?.hide(); r.far = Infinity; continue; }
-      if (!r.body) { r.body = spare.pop() ?? make(); r.body.wear(r.colour); }
+      if (!r.body) { r.body = spare.pop() ?? make(); r.worn = null; } const c = coats.get(r.id) ?? r.colour; if (r.worn !== c || r.seen !== r.look) { r.body.wear(r.worn = c, r.seen = r.look); }
       r.far = r.body.pose(at, cam); r.flags = at.b.flags;
     }
   }
@@ -202,5 +207,5 @@
     return vz > -.5 ? null : { x: ((f[0] * vx + f[8] * vz) / -vz + 1) / 2, y: (1 - (f[5] * vy + f[9] * vz) / -vz) / 2, far: -vz };
   }
 
-  Snow.riders = { COLOURS, HEAD, ready, get said() { return said; }, pack, unpack, Track, shown, add, remove, frame, screen, get V3() { return V3; }, get size() { return HEAD + (said.length + 1) * SIZE; } };
+  Snow.riders = { COLOURS, HEAD, coats, dyeOf: (id) => COLOURS[coats.get(id) ?? (id === Snow.rooms.me.id ? Snow.rooms.me.colour : shown.get(id)?.colour)]?.[2] ?? null, ready, get said() { return said; }, pack, unpack, Track, shown, add, remove, frame, screen, get V3() { return V3; }, get size() { return HEAD + (said.length + 1) * SIZE; } };
 })();

@@ -1,4 +1,3 @@
 snowbody.html -text -diff linguist-generated
 assets/** -text -diff
 src/vendor/** -diff linguist-vendored
-src/poses.js -diff linguist-generated

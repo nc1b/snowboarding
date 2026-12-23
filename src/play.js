@@ -1,15 +1,15 @@
 // What there is to do on the mountain: races, tricks for points and boost, snowballs, reactions, catching up. With friends, or against the computer's riders and runs that were kept.
 (() => {
-  const Snow = window.Snow ??= {}, { rooms, riders, course, rivals } = Snow, { me } = rooms, ui = () => Snow.ui;
-  const COUNT = 5200, TRICKS = 120, LAST = 60, MARK = 25, G = 9.81, EMOJI = ['👋', '😂', '🔥', '😱', '👏', '❤️'];
+  const Snow = window.Snow ??= {}, { rooms, riders, course, rivals, rules } = Snow, { me } = rooms, ui = () => Snow.ui;
+  const COUNT = 5200, TRICKS = 120, LAST = 60, CUT = 20, MARK = 25, G = 9.81, EMOJI = ['👋', '😂', '🔥', '😱', '👏', '❤️'];
   let game = null, round = null, early = null, V3 = null;
   const number = (x, lo, hi) => typeof x === 'number' && Number.isFinite(x) && x >= lo && x <= hi, fit = (x, a, b) => Math.max(a, Math.min(b, x));
   const clock = (t) => { const d = Math.floor(t * 100 + 1e-6); return `${Math.floor(d / 6000)}:${String(Math.floor(d / 100) % 60).padStart(2, '0')}.${String(d % 100).padStart(2, '0')}`; };
   const name = (id) => (id === me.id ? me.name || 'You' : riders.shown.get(id)?.name ?? 'Somebody'), bib = (id) => (typeof id === 'number' ? id + 1 : riders.shown.get(id)?.bib ?? '★');
 
   // ---- who has what ----
-  const scores = new Map(); // id -> { points, best, most, done, hits, in }
-  const fresh = (is) => ({ points: 0, best: null, most: 0, done: null, hits: 0, in: is }), score = (id) => { if (!scores.has(id)) scores.set(id, fresh(false)); return scores.get(id); };
+  const scores = new Map(); // id -> { points, best, most, done, hits, in, lives, out }
+  const fresh = (is) => ({ points: 0, best: null, most: 0, done: null, hits: 0, in: is, lives: round?.lives ?? 0, out: null }), score = (id) => { if (!scores.has(id)) scores.set(id, fresh(false)); return scores.get(id); };
   const present = () => [me.id, ...rooms.riders.keys(), ...(round?.rivals ?? []).map((r) => r.id), ...(round?.ghost?.counts ? ['ghost'] : [])];
 
   // ---- the mountain waits while there is a reason to: a camera that isn't ready ----
@@ -23,22 +23,24 @@
   function line(slot) { const g = course.grid(slot); game.ride.reset(g.x, g.z, g.heading); }
 
   // ---- rounds ----
-  function begin({ mode = 'race', run = 'sprint', level = null, ghost = null, count = COUNT, style = null } = {}) {
-    if (!game) { early = { mode, run, level, ghost, style }; ui().tell('As soon as the mountain is here.'); return; }
-    stop(); Snow.school.end(); Snow.real.room = style; if (Snow.chair?.me.state === 'meet') Snow.chair.go();
-    round = { mode, run, level, to: course.RUNS[run].to, checks: course.RUNS[run].checks, go: performance.now() + count, on: false, first: null, end: 0, kept: mode === 'race' ? [] : null, from: 0, last: 0, n: 9, next: 0, looked: 0, passed: new Map(), rivals: [], ghost, place: 0 };
+  function begin(o = {}) { // rules: what the leader has chosen; the rest is for whoever rides alone
+    const { level = null, ghost = null, count = COUNT } = o;
+    if (!game) { early = o; ui().tell('As soon as the mountain is here.'); return; }
+    const R = rules.clean({ ...o.rules, ...Object.fromEntries(['mode', 'run', 'style'].filter((k) => o[k]).map((k) => [k, o[k]])) }), { mode, run } = R; if (run === 'own') course.own(R.long);
+    stop(); Snow.school.end(); Snow.real.room = R.style; if (Snow.chair?.me.state === 'meet') Snow.chair.go();
+    round = { rules: R, mode, run, level, lives: +R.lives, teams: rooms.inside ? +R.teams : 0, to: course.RUNS[run].to, checks: course.RUNS[run].checks, go: performance.now() + count, on: false, first: null, end: 0, kept: mode === 'race' && run !== 'own' ? [] : null, from: 0, last: 0, n: 9, next: 0, looked: 0, passed: new Map(), rivals: [], ghost, place: 0, cut: CUT };
     if (!game.play.mode) game.parts.ui.keysBtn.onclick(); // whoever hasn't chosen yet rides with the keys
     game.flow.home(); line(me.id); Snow.held = true; boost.full = .35;
     if (level && !rooms.role) {
       round.rivals = rivals.gather(level);
-      round.rivals.forEach((r, i) => { const g = course.grid(i + 1); r.id = `rival${i}`; r.put(g.x, g.z, g.heading); riders.add({ id: r.id, name: r.name, colour: r.colour, bib: r.bib }); riders.shown.get(r.id).track = { at: () => ({ a: r.snap, b: r.snap, k: 0 }) }; });
+      round.rivals.forEach((r, i) => { const g = course.grid(i + 1); r.id = `rival${i}`; r.put(g.x, g.z, g.heading); riders.add({ id: r.id, name: r.name, colour: r.colour, bib: r.bib, look: Snow.people.clean(rivals.LOOKS[r.name]) }); riders.shown.get(r.id).track = { at: () => ({ a: r.snap, b: r.snap, k: 0 }) }; });
     }
     if (ghost) { riders.add({ id: 'ghost', name: ghost.counts ? ghost.name : 'Your best', colour: ghost.colour, bib: '★' }); riders.shown.get('ghost').track = { at: () => trace(ghost, round ? (performance.now() - round.go) / 1000 : 0) }; }
-    for (const id of present()) scores.set(id, fresh(true));
-    course.raise(mode === 'race' ? run : null); Snow.music?.race(round.go); ui().round();
+    for (const id of present()) { scores.set(id, fresh(true)); if (round.teams) riders.coats.set(id, rules.TEAMS[rules.team(id)].colour); }
+    course.raise(mode === 'tricks' ? null : run); Snow.music?.race(round.go); ui().round();
   }
-  function stop() { Snow.held = false; const r = round; round = null; for (const x of r?.rivals ?? []) { riders.remove(x.id); scores.delete(x.id); } if (r?.ghost) { riders.remove('ghost'); scores.delete('ghost'); } if (r) { Snow.real.room = null; course.raise(null); ui().count(''); } }
-  const start = (mode, run) => { if (rooms.role === 'host') rooms.send({ k: 'go', mode, run, style: Snow.real.me.style, at: performance.now() + COUNT }); begin({ mode, run, style: Snow.real.me.style }); };
+  function stop() { Snow.held = false; const r = round; round = null; riders.coats.clear(); for (const x of r?.rivals ?? []) { riders.remove(x.id); scores.delete(x.id); } if (r) rivals.release(r.rivals); if (r?.ghost) { riders.remove('ghost'); scores.delete('ghost'); } if (r) { Snow.real.room = null; course.raise(null); ui().count(''); } }
+  const start = () => { const R = rules.now; if (rooms.role === 'host') rooms.send({ k: 'go', rules: R, picks: rules.picks, at: performance.now() + COUNT }); begin({ rules: R }); };
   const end = () => { if (rooms.role === 'host') rooms.send({ k: 'over' }); over(); };
 
   // ---- how far everybody is, and when they were where: places and gaps come from that ----
@@ -50,56 +52,82 @@
     const t = (now - round.go) / 1000, p = game.ride.pos, m = round.passed.get(me.id), f = course.find(p.x, p.z, m?.hint); mark(me.id, f.s, t).hint = f.i;
     if (now - round.looked < 90) return; round.looked = now;
     for (const r of riders.shown.values()) {
-      const rival = round.rivals.find((x) => x.id === r.id); if (rival) { mark(r.id, rival.s, t); if (rival.s >= round.to && score(r.id).done === null) score(r.id).done = round.passed.get(r.id).marks[Math.floor(round.to / MARK)] ?? t; continue; }
+      const rival = round.rivals.find((x) => x.id === r.id); if (rival) { mark(r.id, rival.s, t); if (rival.s >= round.to && score(r.id).done === null && score(r.id).out === null) { score(r.id).done = round.passed.get(r.id).marks[Math.floor(round.to / MARK)] ?? t; round.first ??= now; } continue; }
       if (!r.body || !Number.isFinite(r.far)) continue; const h = round.passed.get(r.id), g = course.find(r.body.pos.x, r.body.pos.z, h?.hint); mark(r.id, g.s, t).hint = g.i;
       if (r.id === 'ghost' && t >= round.ghost.time) score('ghost').done = round.ghost.time;
     }
   }
-  function standing() { // everybody in this round, first to last
+  function standing() { // everybody in this round, first to last; who is out comes last, the first one out at the very end
     if (!round) return [];
-    const rows = present().filter((id) => score(id).in).map((id) => { const h = round.passed.get(id); return { id, name: name(id), colour: id === me.id ? me.colour : riders.shown.get(id)?.colour ?? 0, bib: bib(id), me: id === me.id, s: h?.s ?? 0, marks: h?.marks ?? [], ...score(id) }; });
-    rows.sort(round.mode === 'race' ? (a, b) => (a.done ?? 1e9) - (b.done ?? 1e9) || b.s - a.s : (a, b) => b.points - a.points);
+    const rows = present().filter((id) => score(id).in).map((id) => { const h = round.passed.get(id); return { id, name: name(id), colour: riders.coats.get(id) ?? (id === me.id ? me.colour : riders.shown.get(id)?.colour ?? 0), bib: bib(id), me: id === me.id, team: round.teams ? rules.team(id) : null, s: h?.s ?? 0, marks: h?.marks ?? [], ...score(id) }; });
+    rows.sort(round.mode === 'tricks' ? (a, b) => (a.out !== null) - (b.out !== null) || b.points - a.points : (a, b) => (a.out !== null) - (b.out !== null) || (a.out !== null ? b.out - a.out : (a.done ?? 1e9) - (b.done ?? 1e9) || b.s - a.s));
     const lead = rows[0]; for (const r of rows) { const k = Math.floor(r.s / MARK); r.gap = r === lead ? 0 : r.done !== null ? r.done - lead.done : r.marks[k] !== undefined && lead.marks[k] !== undefined ? Math.max(0, r.marks[k] - lead.marks[k]) : null; }
     return rows;
   }
   function finished(id, t) {
-    const s = score(id); if (!round || round.mode !== 'race' || s.done !== null || !s.in) return;
+    const s = score(id); if (!round || round.mode === 'tricks' || s.done !== null || s.out !== null || !s.in) return;
     s.done = t; round.first ??= performance.now(); const place = standing().findIndex((r) => r.id === id) + 1;
     if (id === me.id) { ui().finish(place, t); round.end = performance.now() + (rooms.role ? 1e9 : 3200); } else if (rooms.role) ui().tell(`${name(id)} finished ${nth(place)}, ${clock(t)}`, 4000);
     ui().refresh();
   }
+
+  // ---- lives: every fall costs one. Out is out: one can ride on, but not win any more ----
+  function hurt(id) {
+    if (!round?.on || !round.lives) return; const s = score(id); if (!s.in || s.out !== null || s.done !== null) return;
+    s.lives--; if (id === me.id) { rooms.send({ k: 'life', n: s.lives }); if (s.lives > 0) ui().tell(s.lives === 1 ? 'Your last life!' : `${s.lives} lives left.`, 2600); }
+    if (s.lives <= 0) out(id); else ui().refresh();
+  }
+  function out(id) {
+    const s = score(id); if (!round || s.out !== null) return; s.lives = 0; s.out = (performance.now() - round.go) / 1000; round.kept = id === me.id ? null : round.kept;
+    if (id === me.id) { ui().count('Out!', 1800); ui().tell('No lives left. Ride on and watch the others.', 4500); } else ui().tell(`${name(id)} is out!`, 2600); ui().refresh();
+  }
+  const playing = () => { const s = scores.get(me.id); return !round || !s?.in || s.out === null; };
+  function knock() { // the last one loses a life; the host says who that is
+    const alive = standing().filter((r) => r.out === null && r.done === null), last = alive.at(-1); if (alive.length < 2 || !last) return; beep(330, .25); setTimeout(() => beep(220, .4), 160);
+    if (typeof last.id === 'number' && last.id !== me.id) rooms.send({ k: 'cut', id: last.id }); else { if (last.id === me.id) ui().tell('Last! That costs a life.', 2600); hurt(last.id); }
+  }
+
   const nth = (n) => `${n}${['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? 'th'}`;
   function over() {
     if (!round) return;
     const r = round, mine = score(me.id), t = (performance.now() - r.go) / 1000, rows = standing().map((x) => { // whoever is still on the way gets the time they are heading for
-      const guess = x.done === null && typeof x.id !== 'number' && x.s > course.START + 50 ? t + (r.to - x.s) / Math.max(7, (x.s - course.START) / t) : null; return { ...x, time: x.done ?? guess, about: guess !== null };
+      const guess = x.done === null && x.out === null && typeof x.id !== 'number' && x.s > course.START + 50 ? t + (r.to - x.s) / Math.max(7, (x.s - course.START) / t) : null; return { ...x, time: x.done ?? guess, about: guess !== null };
     });
-    if (r.mode === 'race') rows.sort((a, b) => (a.time ?? 1e9) - (b.time ?? 1e9) || b.s - a.s);
-    const out = { mode: r.mode, run: r.run, level: r.level, ghost: r.ghost, time: mine.done, best: runs.best[r.run]?.time ?? null, record: !!r.record, rows: rows.map((x) => ({ name: x.name, colour: x.colour, bib: x.bib, me: x.me, points: x.points, trick: x.best, time: x.time, about: x.about, left: Math.max(0, r.to - x.s) })) };
-    stop(); ui().results(out);
+    if (r.mode !== 'tricks') rows.sort((a, b) => (a.out !== null) - (b.out !== null) || (a.out !== null ? b.out - a.out : (a.time ?? 1e9) - (b.time ?? 1e9) || b.s - a.s));
+    let teams = null;
+    if (r.teams) { // a point for everybody left behind; in tricks, all their points together
+      teams = rules.TEAMS.slice(0, r.teams).map((x, i) => ({ ...x, points: 0, names: [], i })); rows.forEach((x, i) => { const g = teams[x.team]; g.names.push(x.name); g.points += r.mode === 'tricks' ? x.points : x.out !== null ? 0 : rows.length - i; });
+      const first = r.rules.win === 'first' && r.mode === 'race' && rows[0]?.done !== null ? rows[0].team : null; teams = teams.filter((x) => x.names.length).sort((a, b) => (b.i === first) - (a.i === first) || b.points - a.points);
+    }
+    const put = { mode: r.mode, run: r.run, rules: r.rules, level: r.level, ghost: r.ghost, time: mine.done, best: runs.best[r.run]?.time ?? null, record: !!r.record, teams, rows: rows.map((x) => ({ name: x.name, colour: x.colour, bib: x.bib, me: x.me, team: x.team, points: x.points, trick: x.best, time: x.time, about: x.about, out: x.out, left: Math.max(0, r.to - x.s) })) };
+    stop(); ui().results(put);
   }
   function rounds(now) {
     if (!round) return;
-    const r = round, left = r.go - now, mine = score(me.id);
+    const r = round, left = r.go - now, mine = score(me.id), judge = rooms.role !== 'guest';
     if (!r.on) {
       if (left <= 0) { if (game.flow.hold || game.flow.state === 'title') { if (left < -20000) Snow.held = false; return; } r.on = true; Snow.held = false; ui().count('Go!', 1000); beep(880, .5); return; }
       const n = Math.ceil(left / 1000); if (n <= 3 && n !== r.n) { r.n = n; ui().count(String(n)); beep(440, .14); }
       return;
     }
     survey(now); const t = -left / 1000, h = r.passed.get(me.id), rows = standing(), place = rows.findIndex((x) => x.me) + 1;
-    if (place && r.place && place !== r.place && mine.done === null && t > 4) { const o = place < r.place ? rows[place] : rows[place - 2]; if (o && now - (r.said ?? 0) > 2500) { r.said = now; ui().tell(place < r.place ? `You passed ${o.name}` : `${o.name} passed you`, 1800); } } r.place = place;
-    if (r.mode !== 'race') { if (t > TRICKS) over(); return; }
+    if (place && r.place && place !== r.place && mine.done === null && mine.out === null && t > 4) { const o = place < r.place ? rows[place] : rows[place - 2]; if (o && o.out === null && now - (r.said ?? 0) > 2500) { r.said = now; ui().tell(place < r.place ? `You passed ${o.name}` : `${o.name} passed you`, 1800); } } r.place = place;
+    const alive = rows.filter((x) => x.out === null && x.done === null), lone = r.lives > 0 && rows.length > 1 && alive.length <= 1 && rows.every((x) => x.done === null); // everybody else is out
+    if (judge && !alive.length && mine.out !== null) r.end ||= now + 1800; if (judge && lone) r.end = Math.min(r.end || Infinity, now + 1500);
+    if (r.mode === 'tricks') { if (t > TRICKS || (judge && r.end && now > r.end)) end(); return; }
+    if (r.mode === 'knockout' && judge && t > r.cut) { r.cut += CUT; knock(); }
     if (r.kept && mine.done === null && now - r.last >= 125 && game.flow.state === 'ride') { r.last = now; if (!r.kept.length) r.from = now - r.go; r.kept.push(riders.pack(0)); }
-    if (mine.done === null && r.next < r.checks.length && h.s >= r.checks[r.next]) { // a checkpoint: against the best of the others there, or against our own best run
+    if (mine.done === null && mine.out === null && r.next < r.checks.length && h.s >= r.checks[r.next]) { // a checkpoint: against the best of the others there, or against our own best run
       const at = Math.floor(r.checks[r.next] / MARK), here = h.marks[at] ?? t, others = rows.filter((x) => !x.me && x.marks[at] !== undefined).map((x) => x.marks[at]), g = r.ghost && !r.ghost.counts ? r.passed.get('ghost')?.marks[at] : undefined;
       r.next++; beep(660, .12); setTimeout(() => beep(990, .16), 90); ui().split({ n: r.next, time: here, place, of: rows.length, gap: others.length ? here - Math.min(...others) : g !== undefined ? here - g : null });
     }
-    if (mine.done === null && h.s >= r.to && t > 5) {
+    if (mine.done === null && mine.out === null && h.s >= r.to && t > 5) {
       const { kept, from } = r, time = h.marks[Math.floor(r.to / MARK)] ?? t; r.kept = null; rooms.send({ k: 'done', t: time }); finished(me.id, time); for (const [i, f] of [523, 659, 784, 1047].entries()) setTimeout(() => beep(f, .3), i * 110);
       if (kept?.length > 10) keep({ run: r.run, name: me.name || 'You', colour: me.colour, time, start: from, frames: kept });
     }
-    if (r.end && now > r.end) return over();
-    if (rooms.role === 'host' && (present().every((id) => !score(id).in || score(id).done !== null) || (r.first && now - r.first > LAST * 1000))) end(); else if (!rooms.role && t > 1500) over();
+    if (!judge) return;
+    if ((r.rules.win === 'first' || r.mode === 'knockout') && r.first) r.end = Math.min(r.end || Infinity, r.first + 3000); // the first to beat it has won
+    if ((r.end && now > r.end) || (rooms.role === 'host' && (present().every((id) => !score(id).in || score(id).done !== null || score(id).out !== null) || (r.first && now - r.first > LAST * 1000))) || (!rooms.role && t > 1500)) end();
   }
 
   // ---- boost: tricks and slipstreams fill it, Shift spends it. With a camera it goes when they tuck ----
@@ -138,7 +166,7 @@
     const r = game.ride;
     for (const e of r.events) {
       if (e.type === 'land') { const t = trick({ ...jump, ...e, grabs: jump?.grabs, way: jump?.way, rail: slide }); slide = 0; jump = null; if (t) held = { t, wait: .45 }; } // a moment to see whether they stay up
-      else if (e.type === 'fall') { if (held) { ui().trick(held.t.name, 'wiped out'); held = null; } jump = null; slide = 0; }
+      else if (e.type === 'fall') { hurt(me.id); if (held) { ui().trick(held.t.name, 'wiped out'); held = null; } jump = null; slide = 0; }
     }
     if (r.air) {
       jump ??= { grabs: new Map(), way: -1 };
@@ -188,7 +216,8 @@
   const lob = (p, d, far, v, speed = 24) => { const t = Math.max(.15, far / speed); return [0, 1, 2].map((i) => v[i] + d[i] / t + (i === 1 ? G * t / 2 : 0)); };
   function toss() {
     const now = performance.now(), r = game?.ride;
-    if (!r || now - thrown < 700 || game.flow.state !== 'ride' || r.down > 0 || Snow.held) return false;
+    if (!r || now - thrown < 700 || game.flow.state !== 'ride' || r.down > 0 || Snow.held || !playing()) return false;
+    if (rooms.inside && rules.now.balls === 'off') { ui().tell('Snowballs are switched off.', 1800); return false; }
     thrown = now;
     const e = game.chase.cam.matrixWorld.elements, look = [-e[8], -e[9], -e[10]], p = [r.pos.x, r.pos.y + 1.45, r.pos.z];
     let best = null;
@@ -203,7 +232,7 @@
     return true;
   }
   function tease(now) { // the computer's riders throw, too
-    if (!round?.on || !round.rivals.length || now < angry || score(me.id).done !== null) return;
+    if (!round?.on || !round.rivals.length || now < angry || score(me.id).done !== null || round.rules.balls === 'off') return;
     angry = now + 3500 + Math.random() * 5000; const near = round.rivals.map((r) => ({ r, d: r.ride.pos.distanceTo(game.ride.pos) })).filter((x) => x.d > 3 && x.d < 24).sort((a, b) => a.d - b.d)[0]; if (!near || (now - round.go) / 1000 < 8) return;
     const p = near.r.ride.pos, m = game.ride.pos, v = game.ride.vel, wild = () => (Math.random() - .5) * near.d * .16; fly(near.r.id, [p.x, p.y + 1.45, p.z], lob(null, [m.x - p.x + wild(), m.y - p.y - .5 + wild() * .4, m.z - p.z + wild()], near.d, [v.x, v.y, v.z], 20));
   }
@@ -272,14 +301,16 @@
   }
 
   // ---- from the others ----
-  rooms.on('came', (r) => { riders.add({ ...r, bib: r.id + 1 }); scores.delete(r.id); });
+  rooms.on('came', (r) => { riders.add({ ...r, bib: r.id + 1, look: Snow.people.clean(r.look) }); scores.delete(r.id); });
   rooms.on('gone', (r, say) => { riders.remove(r.id); scores.delete(r.id); round?.passed.delete(r.id); if (say) ui()?.tell(`${r.name} has left.`); });
   rooms.on('moves', (id, v) => { const r = riders.shown.get(id), s = r && game && riders.unpack(v); if (s) r.track.add(s, performance.now()); });
   rooms.on('in', () => { stop(); early = null; scores.clear(); });
   rooms.on('ended', () => { stop(); early = null; scores.clear(); });
   rooms.on('message', (m, from) => {
-    if (m.k === 'go' && from === 0) begin({ count: fit((rooms.here(m.at) ?? performance.now() + COUNT) - performance.now(), 600, COUNT + 400), mode: m.mode === 'tricks' ? 'tricks' : 'race', run: Object.hasOwn(course.RUNS, m.run) ? m.run : 'sprint', style: m.style === 'arcade' ? 'arcade' : 'real' });
+    if (m.k === 'go' && from === 0) begin({ count: fit((rooms.here(m.at) ?? performance.now() + COUNT) - performance.now(), 600, COUNT + 400), rules: m.rules });
     else if (m.k === 'over' && from === 0) over();
+    else if (m.k === 'cut' && from === 0) { if (m.id === me.id && round) { ui().tell('Last! That costs a life.', 2600); hurt(me.id); } }
+    else if (m.k === 'life' && round && Number.isInteger(m.n)) { const s = score(from); if (s.in && s.out === null) { s.lives = fit(m.n, 0, 10); if (!s.lives) out(from); else ui().refresh(); } }
     else if (m.k === 'done' && number(m.t, 5, 3600)) finished(from, m.t);
     else if (m.k === 'emoji' && EMOJI[m.i]) ui().emoji(from, EMOJI[m.i]);
     else if (m.k === 'trick' && typeof m.name === 'string' && number(m.points, 0, 20000) && number(m.total, 0, 1e7)) {
@@ -293,7 +324,7 @@
   function step(dt, f) {
     if (!game) return;
     tricks(dt); push(dt, f);
-    if (round?.on) { const mine = round.passed.get(me.id)?.s ?? 0; for (const r of round.rivals) r.step(dt, r.s - mine); tease(performance.now()); }
+    if (round?.on) { const mine = round.passed.get(me.id)?.s ?? 0; for (const r of round.rivals) { r.step(dt, r.s - mine); const lies = r.ride.down > 0; if (lies && !r.lay) hurt(r.id); r.lay = lies; } tease(performance.now()); }
   }
   let sent = 0, before = 0;
   function frame() {
@@ -303,6 +334,6 @@
     if (rooms.inside && rooms.riders.size && now - sent > 66) { sent = now; rooms.move(riders.pack(me.id)); }
     Snow.music?.frame(now, dt);
   }
-  Snow.play = { EMOJI, waits, audio, beep, scores, score, ready, frame, step, trick, begin, start, end, stop, over, toss, react, hop, bundle, unbundle, trace, runs, standing, nth, clock, balls, boost, fly,
+  Snow.play = { EMOJI, waits, audio, beep, scores, score, ready, frame, step, trick, begin, start, end, stop, over, toss, react, hop, bundle, unbundle, trace, runs, standing, hurt, playing, CUT, nth, clock, balls, boost, fly,
     leave() { stop(); early = null; scores.clear(); }, get boosting() { return boost.on; }, get round() { return round; }, get limit() { return TRICKS; } };
 })();

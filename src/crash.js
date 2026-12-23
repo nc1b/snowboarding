@@ -10,6 +10,7 @@
   function others() { // everybody who could be run into: where they are, how fast, and whether they are lying there
     const list = [], round = Snow.play.round;
     for (const r of riders.shown.values()) {
+      if (round && Snow.play.score(r.id).out !== null) continue; // who is out is only a spectator
       if (r.id === 'ghost' || !r.body?.there) continue;
       const rival = round?.rivals.find((x) => x.id === r.id); if (rival) list.push({ id: r.id, rival, p: rival.ride.pos, v: rival.ride.vel, lies: rival.ride.down > 0, safe: rival.safe > 0 });
       else if (!(r.flags & 8)) list.push({ id: r.id, p: r.body.pos, v: r.body.vel, lies: !!(r.flags & 4), safe: false }); // not on the lift
@@ -36,7 +37,7 @@
   }
 
   function step(dt) {
-    const r = game.ride, t = now(), riding = game.flow.state === 'ride' && !r.seat && !Snow.held;
+    const r = game.ride, t = now(), riding = game.flow.state === 'ride' && !r.seat && !Snow.held && !(Snow.rules.now.crash === 'off' && (rooms.inside || Snow.play.round)) && Snow.play.playing();
     if (r.down > 0) wasDown = true; else if (wasDown) { wasDown = false; clear = t + SAFE; }
     if (Snow.held || game.flow.state !== 'ride') clear = max(clear, t + WAKE);
     const list = others(), mine = { p: r.pos, v: r.vel, lies: r.down > 0 };

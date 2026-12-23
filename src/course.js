@@ -5,6 +5,7 @@
   const START = 80; // below the summit, where there is room for ten side by side
   const RUNS = { // checks and finish: how far along, and how wide the piste is there to either side
     sprint: { name: 'Sprint', about: '1.3 km, about a minute and a half', to: 1420, wide: 9, checks: [465, 905], half: [10, 10] },
+    own: { name: 'Your own', about: '', to: 0, wide: 0, checks: [], half: [] }, // as long as the leader wants it: see own()
     full: { name: 'Whole mountain', about: '6.3 km down to the village, six minutes or so', to: 6385, wide: 10, checks: [1420, 2610, 3880, 5110], half: [9, 7, 8, 9] },
   };
   const RED = [.72, .035, .03], BLUE = [.03, .13, .62], WHITE = [.85, .87, .9], DARK = [.03, .05, .11];
@@ -26,6 +27,13 @@
     let i = 0; while (i < line.length - 2 && along[i + 1] < s) i++;
     const k = Math.max(0, Math.min(1, (s - along[i]) / (along[i + 1] - along[i]))), a = line[i], b = line[i + 1], p = line[Math.max(0, i - 1)], n = line[Math.min(line.length - 1, i + 2)], l = Math.hypot(n[0] - p[0], n[1] - p[1]);
     return { x: a[0] + (b[0] - a[0]) * k, z: a[1] + (b[1] - a[1]) * k, dx: (n[0] - p[0]) / l, dz: (n[1] - p[1]) / l };
+  }
+
+  function own(long) { // a course of any length, with something to pass every now and then
+    const n = long < 900 ? 1 : long < 2200 ? 2 : long < 4500 ? 3 : 4, to = START + long; Object.assign(RUNS.own, { to, about: `${(long / 1000).toFixed(long % 1000 ? 1 : 0)} km`, checks: Array.from({ length: n }, (_, i) => Math.round(START + long * (i + 1) / (n + 1))), half: [] }); return RUNS.own;
+  }
+  function room(s, most) { // how wide an arch can stand there, on ground that doesn't fall away under its feet
+    const { x, z, dx, dz } = spot(s), h = (a, b) => game.terrain.height(a, b), mid = h(x, z); let w = 6; for (let k = 6; k <= most && [-1, 1].every((e) => Math.abs(h(x - dz * e * k, z + dx * e * k) - mid) < 3.2); k++) w = k; return w;
   }
 
   function grid(slot) { // two rows of five, with the arch in sight
@@ -77,14 +85,15 @@
     return c;
   }
   async function raise(name) { // what a run needs, in place of what another needed
+    if (name === 'own') { const k = `own ${RUNS.own.to}`; for (const [n, g] of made) if (n.startsWith('own ') && n !== k) { for (const m of g) { m.removeFromParent(); m.geometry.dispose(); } made.delete(n); } name = k; }
     if (!game || up === name) return;
     up = name; for (const [n, g] of made) for (const m of g) m.visible = n === name;
     if (!name || made.has(name)) return;
     const mine = building = (async () => {
-      const run = RUNS[name], Mesh = Object.getPrototypeOf(game.rider.group.children[0].children[0].constructor), Texture = Object.getPrototypeOf(game.rider.group.children[0].children[0].skeleton.boneTexture.constructor), meshes = [], stand = gates(run);
+      const run = RUNS[name.split(' ')[0]], Mesh = Object.getPrototypeOf(game.rider.group.children[0].children[0].constructor), Texture = Object.getPrototypeOf(game.rider.group.children[0].children[0].skeleton.boneTexture.constructor), meshes = [], stand = gates(run);
       await document.fonts?.load('800 100px Hush').catch(() => {});
       const lit = (t) => { const x = new Texture(t); x.anisotropy = 4; x.needsUpdate = true; return game.light.material({ side: 2, uniforms: { uBanner: { value: x } }, fragment: { pars: 'uniform sampler2D uBanner;', paint: 'c=texture2D(uBanner,vE.xy).rgb; c*=c*.9;' } }); };
-      for (const [s, text, kind, half] of [[START, 'Start', 'start', 9], ...run.checks.map((c, i) => [c, `Checkpoint ${i + 1}`, 'check', run.half[i]]), [run.to, 'Finish', 'finish', run.wide]]) { const a = arch(s, half); stand.push(...a.parts); meshes.push(new Mesh(shape(a.banner), lit(picture(text, kind)))); }
+      for (const [s, text, kind, half] of [[START, 'Start', 'start', 9], ...run.checks.map((c, i) => [c, `Checkpoint ${i + 1}`, 'check', run.half[i] ?? room(c, 9)]), [run.to, 'Finish', 'finish', run.wide || room(run.to, 10)]]) { const a = arch(s, half); stand.push(...a.parts); meshes.push(new Mesh(shape(a.banner), lit(picture(text, kind)))); }
       meshes.push(new Mesh(shape(stand), game.light.material({ vertexColors: true, side: 2, cloth: .2 })));
       for (const m of meshes) { m.frustumCulled = true; m.visible = false; m.updateMatrixWorld(true); }
       for (const m of meshes) { await game.light.bring?.(m); game.parts.scene.add(m); } // made ready first, so that nothing stutters
@@ -92,5 +101,5 @@
     })().catch((e) => { console.warn('course', e); made.set(name, []); });
     return mine;
   }
-  Snow.course = { line, along, RUNS, START, find, spot, grid, raise, ready(g, shader) { game = g; Shader = shader; }, get up() { return up; }, get built() { return made.has(up); }, get building() { return building; } };
+  Snow.course = { line, along, RUNS, START, find, spot, grid, own, raise, ready(g, shader) { game = g; Shader = shader; }, get up() { return up; }, get built() { return made.has(up); }, get building() { return building; } };
 })();

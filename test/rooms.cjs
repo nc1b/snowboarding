@@ -35,6 +35,8 @@ let bad = 0; const ok = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} ${m}`); 
   ok(new Set(all.map((s) => s.id)).size === MANY && new Set(all.map((s) => s.colour)).size === MANY, 'everyone has a place and a jacket colour of their own');
   ok(all.every((s) => s.riders.every((r) => all.find((o) => o.id === r.id).colour === r.colour)), 'and everyone agrees on whose is whose');
   ok(all[0].riders.some((r) => r.name === 'bCy/b'), 'names can’t carry markup');
+  await guests[0].evaluate(() => { document.querySelector('#snow').shadowRoot.getElementById('panel').hidden && Snow.office.open(true); Snow.office.acts.page('rider'); }); for (const x of ['girl:1', 'skin:4', 'hair:8', 'tone:6']) await guests[0].click(`[data-of="${x}"]`); await guests[0].evaluate(() => { Snow.office.acts.page('race'); Snow.office.open(false); }); await guests[0].waitForTimeout(400);
+  ok((await Promise.all(people.map((p, i) => i === 1 || p.evaluate((id) => { const l = Snow.riders.shown.get(id).look; return l.girl === 1 && l.skin === 4 && l.hair === 8 && l.tone === 6; }, all[1].id)))).every(Boolean), 'everybody sees the rider somebody has chosen: a girl, brown skin, a blue ponytail');
   ok((await Promise.all(people.map((p) => p.evaluate(() => window.leaked)))).every((n) => n === 0), 'nothing typed or clicked in the panel reaches the game');
   if (shots) { await host.screenshot({ path: `${shots}/ui-room.png` }); await guests[0].click('#open'); await guests[0].screenshot({ path: `${shots}/ui-guest.png` }); }
 
@@ -48,7 +50,7 @@ let bad = 0; const ok = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} ${m}`); 
 
   if (!live) {
     const late = await open('Late'); await type(late, code); ok(await said(late, /full/), 'an eleventh is told the room is full'); ok((await state(host)).riders.length === 9, 'and nobody is disturbed');
-    await host.click('[data-do=kick] >> nth=8'); ok(await said(guests[8], /taken you out/), 'the host can take somebody out'); await Promise.all(people.slice(0, 9).map((p) => size(p, 8)));
+    await host.click(`[data-do=kick][data-of="${all[9].id}"]`); ok(await said(guests[8], /taken you out/), 'the host can take somebody out'); await Promise.all(people.slice(0, 9).map((p) => size(p, 8)));
     await host.click('[data-do=lock]'); await type(late, code); ok(await said(late, /locked/), 'and lock the room'); await host.click('[data-do=lock]');
     await type(late, code); await size(late, 9); ok(true, 'unlocked, a free place can be taken'); 
     await late.goto('about:blank'); await Promise.all(people.slice(0, 9).map((p) => size(p, 8, 3000))); ok(true, 'closing the page is noticed at once');
