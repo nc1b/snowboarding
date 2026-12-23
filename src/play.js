@@ -29,7 +29,7 @@
     const R = rules.clean({ ...o.rules, ...Object.fromEntries(['mode', 'run', 'style'].filter((k) => o[k]).map((k) => [k, o[k]])) }), { mode, run } = R; if (run === 'own') course.own(R.long);
     stop(); Snow.school.end(); Snow.real.room = R.style; if (Snow.chair?.me.state === 'meet') Snow.chair.go();
     round = { rules: R, mode, run, level, lives: +R.lives, teams: rooms.inside ? +R.teams : 0, to: course.RUNS[run].to, checks: course.RUNS[run].checks, go: performance.now() + count, on: false, first: null, end: 0, kept: mode === 'race' && run !== 'own' ? [] : null, from: 0, last: 0, n: 9, next: 0, looked: 0, passed: new Map(), rivals: [], ghost, place: 0, cut: CUT };
-    if (!game.play.mode) game.parts.ui.keysBtn.onclick(); // whoever hasn't chosen yet rides with the keys
+    Snow.home?.leave(); if (!game.play.mode) game.parts.ui.keysBtn.onclick(); // whoever hasn't chosen yet rides with the keys
     game.flow.home(); line(me.id); Snow.held = true; boost.full = .35;
     if (level && !rooms.role) {
       round.rivals = rivals.gather(level);

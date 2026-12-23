@@ -1,6 +1,6 @@
 // Everything of ours that lies over the picture: places, names, speed and edges while riding, the scan, the school, the podium. The menu is in office.js, the looks are in panel.css.
 (() => {
-  const Snow = window.Snow ??= {}, { rooms, riders, play, chair, course, rivals, music, goggles, mirror, weather, real, school, crash, rules, settings } = Snow, { COLOURS } = riders, { me } = rooms, { clock, nth } = play;
+  const Snow = window.Snow ??= {}, { rooms, riders, play, chair, course, rivals, music, goggles, mirror, weather, real, school, crash, rules, settings, motion } = Snow, { COLOURS } = riders, { me } = rooms, { clock, nth } = play;
   const kept = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   const keep = (k, v) => { try { localStorage.setItem(k, v); } catch { /* a page opened from disk may have no storage */ } };
   const pick = (k, list, or) => (list.includes(kept(k)) ? kept(k) : or);
@@ -11,10 +11,12 @@
   // The game takes any key or click for "ride": what happens in here stays in here.
   for (const t of ['click', 'keydown', 'keyup', 'keypress', 'pointerdown', 'pointerup', 'pointermove', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'touchmove', 'wheel']) host.addEventListener(t, (e) => e.stopPropagation(), { passive: true });
   const root = host.attachShadow({ mode: 'open' });
-  root.innerHTML = `<style>${'{{panel.css}}'}</style><div id="rush"></div><div id="tags"></div><button id="open" class="lean" aria-expanded="false" aria-controls="panel"></button><section id="panel" aria-label="Menu" tabindex="-1" hidden></section>
+  root.innerHTML = `<style>${'{{panel.css}}'}</style><div id="rush"></div><div id="tags"></div><section id="home" aria-label="Main menu" hidden><img class="logo" alt="Snowbody" src="{{logo.webp}}" width="1040" height="579"><nav></nav><div class="ways"></div><footer><div class="load" role="progressbar" aria-label="Loading the mountain"><span>Loading the mountain</span><i></i></div><div class="links"></div></footer></section>
+    <button id="open" class="lean" aria-expanded="false" aria-controls="panel" hidden></button><button id="sense" class="lean idle" aria-controls="panel"><svg viewBox="0 0 28 26" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11.500" cy="4.600" r="2.900" fill="currentColor" stroke="none"/><path d="M10.500 10 6.800 15.500l4.700 2.700-1 4.800M11 11l5.500 2.800M3 24.400h15"/><path d="M20 4.500a9.500 9.500 0 0 1 0 11.500M24 2a15 15 0 0 1 0 16.500" stroke-width="2.200" opacity=".8"/></svg><span role="status"></span></button>
+    <section id="panel" aria-label="Menu" tabindex="-1" hidden></section><div id="cut"></div>
     <ol id="tower" hidden></ol><svg id="map" hidden aria-hidden="true"></svg><div id="strip" hidden><div id="place" class="lean"></div><div id="time" class="lean"></div><div id="lives" class="lean" hidden></div></div><div id="fps" hidden></div><div id="split" class="lean" role="status" hidden></div>
     <div id="count" aria-live="assertive"></div><div id="trick" hidden></div><div id="bar" hidden></div><div id="faces" class="lean" hidden></div>
-    <div id="dash" hidden><div id="speed"></div><button id="boost" class="lean" aria-label="Boost">Boost</button><div id="edge" class="lean" hidden><svg viewBox="0 0 54 34" aria-hidden="true"><path class="floor" d="M1 29.500h52"/><g><path class="boot" d="M21 24V9.500h9.500l1.500 7 7 3.200V24z"/><rect class="board" x="12" y="24" width="31" height="4.500" rx="2"/></g></svg><p><b></b><span></span></p></div></div>
+    <div id="dash" hidden><div id="speed"><span></span><i></i></div><button id="boost" class="lean" aria-label="Boost">Boost</button><div id="edge" class="lean" hidden><svg viewBox="0 0 54 34" aria-hidden="true"><path class="floor" d="M1 29.500h52"/><g><path class="boot" d="M21 24V9.500h9.500l1.500 7 7 3.200V24z"/><rect class="board" x="12" y="24" width="31" height="4.500" rx="2"/></g></svg><p><b></b><span></span></p></div></div>
     <section id="lesson" aria-live="polite" hidden><h2></h2><p class="how"></p><p class="why"></p><div class="row"><button class="text" data-do="pass">Skip this one</button><button class="text" data-do="out">Leave the school</button></div></section>
     <div id="scan" hidden><h2 role="status"></h2><canvas width="800" height="500"></canvas><p></p><div class="row"></div></div><canvas id="ray" width="800" height="500" hidden></canvas><section id="end" aria-label="Results" hidden></section><div id="say" class="lean" role="status" hidden></div>`;
   const $ = (id) => root.getElementById(id), show = (e, on) => { if (e.hidden === on) e.hidden = !on; }, text = (e, t) => { if (e.textContent !== t) e.textContent = t; }, html = (e, t) => { if (e.was !== t) e.innerHTML = e.was = t; };
@@ -87,15 +89,23 @@
     const { me: d } = chair, on = d.state !== 'off', box = $('scan'); show(box, on && $('panel').hidden); const t = now / 1000;
     if (on) {
       const small = d.state === 'on', s = Math.ceil(chair.left / 1000);
-      const [head, below] = { asking: ['Allow the camera', 'It is only looked at in this page. No video is ever sent.'], loading: ['One moment', 'Waking the scanner'], find: d.seen ? ['Scanning you', 'Sit still and look at the screen'] : ['Where are you?', 'Show me your face and shoulders'], meet: ['That’s you!', `Move: your rider does what you do. Riding in ${s}`], on: ['', ''] }[d.state];
+      const [head, below] = { asking: ['Allow the camera', 'It is only looked at in this page. No video is ever sent.'], loading: ['One moment', 'Waking the scanner'], find: d.seen ? ['Scanning you', 'Sit still and look at the screen'] : ['Where are you?', 'Show me your face and shoulders'], meet: ['That’s you!', `Move: your rider does what you do. ${play.waits.has('menu') ? `Back to the menu in ${s}` : `Riding in ${s}`}`], on: ['', ''] }[d.state];
       text(box.querySelector('h2'), head); const p = box.querySelector('p'); text(p, small && !d.seen ? 'I can’t see you' : below); p.classList.toggle('lost', small && !d.seen); box.classList.toggle('small', small);
-      html(box.querySelector('.row'), d.state === 'meet' ? '<button class="go lean" data-do="ride">Ride now</button>' : small ? '<button class="text" data-do="centre">Scan again</button><button class="text" data-do="chair">Turn off</button>' : '<button class="go quiet lean" data-do="chair">Use the keys instead</button>');
+      html(box.querySelector('.row'), d.state === 'meet' ? `<button class="go lean" data-do="ride">${play.waits.has('menu') ? 'Looks good' : 'Ride now'}</button>` : small ? '<button class="text" data-do="centre">Scan again</button><button class="text" data-do="chair">Turn off</button>' : '<button class="go quiet lean" data-do="chair">Use the keys instead</button>');
       if (!box.hidden) goggles.draw(box.querySelector('canvas').getContext('2d'), { video: d.video, points: d.points, seen: d.seen, scan: d.state === 'meet' ? 0 : d.scan, beam: d.state === 'find', big: !small, steer: d.steer, up: d.up, duck: d.duck, colour: css(me.colour), t });
     }
+    const page = on ? $('panel').querySelector('.glass canvas') : null; if (page) goggles.draw(page.getContext('2d'), { video: d.video, points: d.points, seen: d.seen, scan: d.scan, beam: d.state === 'find', big: false, steer: d.steer, up: d.up, duck: d.duck, colour: css(me.colour), t });
     const b = game?.body, ray = $('ray'), lens = game?.play.mode === 'body' && b.seen && /^(look|meet)$/.test(b.state) && $('panel').hidden ? document.querySelector('.hf .stage:not(.off) .lens') : null; show(ray, !!lens);
     if (lens) { // the game draws the picture and the figure with its own measures: from its goggles we only take where they are
       const r = lens.getBoundingClientRect(), g = ray.getContext('2d'); ray.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`; g.clearRect(0, 0, 800, 500); goggles.beam(g, null, null, null, t);
     }
+  }
+
+  // ---- the corner: can it feel us move, and does it? In two words, until there's nothing to say about it for a while ----
+  let chip = '', calm = 0;
+  function sense(now) {
+    const s = motion.state(), e = $('sense'), riding = !!game && game.flow.state !== 'title' && $('panel').hidden; if (s.key !== chip) { chip = s.key; e.className = `lean ${s.tone}`; text(e.querySelector('span'), s.chip); calm = now; }
+    if (!riding) calm = now; e.classList.toggle('small', riding && /idle|off/.test(s.tone) && now - calm > 5000);
   }
 
   // ---- every picture ----
@@ -118,7 +128,7 @@
     }
     const { boost } = play, dash = riding && clear && (!!r || rooms.inside || real.on || boost.kick > .02 || boost.held) && !game.ride.seat; show($('dash'), dash); show($('boost'), !real.on); show($('edge'), real.on); lesson();
     if (dash && real.on) edge(now);
-    if (dash) { const [v, unit] = settings.speed(game.ride.speed || 0); html($('speed'), `${v}<small>${unit}</small>`); const b = $('boost'); b.style.setProperty('--full', boost.full.toFixed(3)); b.classList.toggle('on', boost.on); b.classList.toggle('draft', boost.draft && !boost.on); text(b, boost.draft && !boost.on ? 'Slipstream' : 'Boost'); }
+    if (dash) { const [v, unit] = settings.speed(game.ride.speed || 0); html($('speed').firstChild, `${v}<small>${unit}</small>`); $('speed').lastChild.style.setProperty('--v', Math.min(1, (game.ride.speed || 0) / 30).toFixed(3)); const b = $('boost'); b.style.setProperty('--full', boost.full.toFixed(3)); b.classList.toggle('on', boost.on); b.classList.toggle('draft', boost.draft && !boost.on); text(b, boost.draft && !boost.on ? 'Slipstream' : 'Boost'); }
     const rush = $('rush').style; rush.opacity = (boost.kick * .75).toFixed(2); if (boost.kick > .02) rush.transform = `rotate(${(now * .37 % 5).toFixed(2)}deg)`;
     if (game.play.mode === 'body' && game.body.pose && game.body.frames !== read) { read = game.body.frames; mirror.take(game.body.pose.w, game.body.pose.p, now); }
     if (now - listed > 200) { listed = now; side(); show($('fps'), settings.me.fps === 'on'); if (settings.me.fps === 'on') text($('fps'), `${settings.rate} fps`); }
@@ -138,14 +148,13 @@
 
   // ---- where the game calls us. Whatever goes wrong in here must not stop the ride ----
   const guard = (what, f) => { let n = 0; return (...a) => { if (n > 30) return undefined; try { return f(...a); } catch (e) { if (!n++) console.error(`${what}:`, e); return undefined; } }; };
-  const parts = [guard('weather', () => weather.frame(performance.now())), guard('riders', () => play.frame()), guard('view', () => settings.frame(performance.now())), guard('hud', () => game && hud()), guard('scan', () => scan(performance.now()))];
-  Snow.ready = guard('ready', (g, shader) => { game = Snow.game = g; riders.ready(g, shader); Snow.people.ready(g); course.ready(g, shader); rivals.ready(g); music.ready(g); weather.ready(g); real.ready(g); crash.ready(g); settings.ready(g); play.ready(g); chair.ready(g); draw(); });
+  const parts = [guard('weather', () => weather.frame(performance.now())), guard('riders', () => play.frame()), guard('view', () => settings.frame(performance.now())), guard('hud', () => game && hud()), guard('scan', () => scan(performance.now())), guard('home', () => Snow.home?.frame()), guard('motion', () => { const now = performance.now(); motion.frame(now); sense(now); Snow.office?.tick(now); })];
+  Snow.ready = guard('ready', (g, shader) => { game = Snow.game = g; riders.ready(g, shader); Snow.people.ready(g); course.ready(g, shader); rivals.ready(g); music.ready(g); weather.ready(g); real.ready(g); crash.ready(g); settings.ready(g); Snow.stage.ready(g); play.ready(g); chair.ready(g); motion.ready(g); Snow.home.ready(g); draw(); });
   Snow.frame = () => { for (const f of parts) f(); };
   Snow.steer = guard('steer', (f, how) => { if (!game) return; crash.before(); if (how === 'keys') chair.steer(f); real.steer(f, how); });
   Snow.step = guard('steps', (dt, f) => { chair.after(f); real.after(dt); play.step(dt, f); if (game) crash.step(dt); });
   Snow.pose = guard('mirror', (l, dt, ride, rig) => { const sits = /^(find|meet|on)$/.test(chair.me.state); if (sits || game?.play.mode === 'body') mirror.apply(l, dt, ride, rig, sits); });
-  Snow.ui = { tell, count, trick, split, finish, passed, splat, emoji, results, round, song: (n, by) => { Snow.page.song = [n, by]; tell(`Now playing: ${n} by ${by}`, 3500); draw(); }, refresh: () => { draw(); side(); } };
+  Snow.ui = { tell, count, trick, split, finish, passed, splat, emoji, results, round, song: (n, by) => { Snow.page.song = [n, by]; tell(`Now playing: ${n} by ${by}`, 3500); draw(); }, refresh: () => { draw(); side(); Snow.home?.frame(); sense(performance.now()); if (!game) scan(performance.now()); } };
   Snow.page = { root, $, show, text, html, esc, spaced, css, bib, jacket, kept, keep, pick, tell, side, song: null };
-  document.body.append(host);
-  document.querySelector('.way.desk')?.addEventListener('click', () => chair.start());
+  document.body.append(host); sense(performance.now());
 })();

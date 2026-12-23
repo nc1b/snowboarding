@@ -1,13 +1,15 @@
 # Snowbody, the race
 
+![The first screen: the name, the menu, a rider on the summit, and “Motion sensing ready” in the corner](docs/title.webp)
+
 A 3D snowboarding game in **one file**. Download `snowbody.html`, open it, ride. Nothing to install.
 
 **To get it:** open [`snowbody.html`](snowbody.html) here on GitHub, press *Download raw file* (it is about 100 MB), then double-click it. Chrome or Edge work best. Your friends need the same file.
 
 ## Race your friends
 
-1. One of you presses **Race → With friends → Start a room** and gets a **6-digit code**.
-2. Everybody else opens their own copy, presses **Race** and types the code. Up to 10 riders fit in a room.
+1. One of you presses **Race with friends → Start a room** and gets a **6-digit code**.
+2. Everybody else opens their own copy, presses **Race with friends** and types the code. Up to 10 riders fit in a room.
 3. The leader of the room sets the rules and starts the race.
 
 **The leader controls everything:** race, knockout or tricks; the course, down to its length; how many lives everybody has; two to four teams; whether the race ends with the first one down or with everybody; real or arcade riding; the weather; crashes and snowballs on or off; who is in which team; who gets removed; and when it starts and stops.
@@ -21,9 +23,11 @@ Whoever takes the lead, everybody in the room is told.
 
 ## Your rider
 
-**Race → Rider**: boy or girl, skin tone, hairstyle and hair colour, beanie or not, jacket. Your friends see what you chose.
+**Your rider**, on the first screen: boy or girl, skin tone, hairstyle and hair colour, beanie or not, jacket. Your friends see what you chose.
 
 ## How to ride
+
+![A race: places, time, lives, speed, and which edge the board is on](docs/race.webp)
 
 | | Keys | |
 |---|---|---|
@@ -41,7 +45,7 @@ Whoever takes the lead, everybody in the room is told.
 
 Every key can be changed in **Settings**.
 
-New to it? **Race → On your own → Learn to ride** teaches turning, three ways to stop, and jumping, one step at a time.
+New to it? **Learn to ride**, on the first screen, teaches turning, three ways to stop, and jumping, one step at a time.
 
 **Real or Arcade.** In *Real* nobody steers for you: turns stop you, edges catch if you drop on to the wrong one while sliding sideways, and there is no boost. *Arcade* helps you stay on the piste.
 
@@ -49,16 +53,30 @@ New to it? **Race → On your own → Learn to ride** teaches turning, three way
 
 **Riders are solid.** Run into somebody and you both fall.
 
-## Fast and slow computers
+## Motion sensing
+
+With a webcam your body is the controller. The corner at the top right always says how it stands:
+
+| It says | That means |
+|---|---|
+| **Motion sensing ready** | There is a camera, and it can be used. Click to turn it on |
+| **Motion sensing on** | Your rider does what you do |
+| **Motion sensing: can’t see you** | It is on, but you are out of the picture, or it is too dark |
+| **No camera found** | Plug one in and it works at once |
+| **Camera blocked** | Allow it beside the address bar |
+
+Choose how on the first screen, under *Steer with*, or with a click on the corner:
+
+- **Body, sitting**: your face and shoulders are enough. Lean to turn, duck to go faster, duck and come up to jump, both hands up to stop.
+- **Body, standing**: stand sideways as on a board, lean over your toes and heels, bend your knees, both hands up to stop. The rider copies your whole body.
+
+The picture is only looked at inside the page. No video is ever sent or kept.
+
+## Does it work on this computer?
+
+**Settings → This computer** has the answers: motion sensing, graphics (which card is used, and how fast), friends (press *Test* to find out whether this Wi-Fi lets you race with others) and sound.
 
 The graphics adapt while you play: a weak laptop gets fewer pixels and simpler shapes until it runs smoothly, a strong PC with a big screen gets everything. **Settings → Graphics** sets it by hand, from Low to Ultra.
-
-## Move with your camera
-
-- **Ride with your body**: stand sideways, lean over your toes and heels, hands up to stop. The rider copies your body.
-- **Ride from your chair**: your face and shoulders are enough. Lean to turn, duck and come up to jump, hands up to stop.
-
-The picture is only looked at inside the page. No video is ever sent anywhere.
 
 ## What needs the internet
 
@@ -77,17 +95,19 @@ A room needs two things from the network: it has to reach PeerJS's free public s
 | `src/riders.js`, `src/crash.js` | The others on the mountain, and running into them |
 | `src/play.js`, `src/course.js`, `src/rivals.js` | Races, gates, the computer's riders |
 | `src/real.js`, `src/weather.js` | Realistic riding and its school, snowfall |
-| `src/chair.js`, `src/mirror.js`, `src/goggles.js` | The camera |
+| `src/home.js`, `src/stage.js` | The first screen, and its camera |
+| `src/motion.js`, `src/check.js` | What the corner says about motion sensing; what this computer can do |
+| `src/chair.js`, `src/mirror.js`, `src/goggles.js` | Riding by camera |
 | `src/office.js`, `src/settings.js` | The menu; graphics, keys, views, sound |
 | `src/panel.js`, `src/panel.css` | What lies over the picture while riding |
-| `tools/people/make.py` | Makes the people with Blender |
+| `tools/people/make.py`, `tools/logo/make.py` | Make the people and the logo with Blender |
 | `src/music.js` | The music |
 
-Tests, with Playwright and the `peer` package installed: `node test/ride.cjs`, and the others in `test/`.
+Tests, with Playwright and the `peer` package installed: `node test/menu.cjs`, and the others in `test/`.
 
 ## Whose work this is
 
-The mountain, the rider, the snow and the riding come from **Snowbody**, a game somebody else made and published as a Claude artifact. I found no licence with it, so ask its author before you use those parts elsewhere. This repository adds rooms, races, new people, the computer's riders, realistic stops, weather, crashes, the chair camera and the new screens.
+The mountain, the rider, the snow and the riding come from **Snowbody**, a game somebody else made and published as a Claude artifact. I found no licence with it, so ask its author before you use those parts elsewhere. This repository adds rooms, races, new people, the computer's riders, realistic stops, weather, crashes, motion sensing from a chair, the logo and all the screens.
 
 The people come from [MakeHuman](https://github.com/makehumancommunity/makehuman)'s free models (CC0), put together with Blender.
 

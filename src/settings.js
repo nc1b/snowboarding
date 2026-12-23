@@ -43,7 +43,7 @@
   function frame(now) {
     if (!game) return; count++; if (now - since > 1000) { rate = Math.round(count * 1000 / (now - since)); count = 0; since = now; }
     const p = Snow.power; if (p && p.aim !== aim) { aim = p.aim; dispatchEvent(new Event('resize')); } // so that a stronger picture gets the pixels for it
-    if (Snow.wardrobe?.frame(now)) { look = null; return; }
+    Snow.wardrobe?.frame(); if (Snow.stage.frame(now)) { look = null; return; }
     const c = game.chase.cam, r = game.ride, riding = game.flow.state === 'ride' && !Snow.close && !r.seat; if (!riding) { look = null; return; }
     if (me.wide !== 1 && c.fov !== was) { was = c.fov = Math.max(20, Math.min(115, c.fov * me.wide)); c.updateProjectionMatrix(); }
     if (me.view === 'normal') { look = null; return; }

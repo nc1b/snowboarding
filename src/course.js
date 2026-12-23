@@ -6,7 +6,7 @@
   const RUNS = { // checks and finish: how far along, and how wide the piste is there to either side
     sprint: { name: 'Sprint', about: '1.3 km, about a minute and a half', to: 1420, wide: 9, checks: [465, 905], half: [10, 10] },
     own: { name: 'Your own', about: '', to: 0, wide: 0, checks: [], half: [] }, // as long as the leader wants it: see own()
-    full: { name: 'Whole mountain', about: '6.3 km down to the village, six minutes or so', to: 6385, wide: 10, checks: [1420, 2610, 3880, 5110], half: [9, 7, 8, 9] },
+    full: { name: 'Full run', about: '6.3 km down to the village, six minutes or so', to: 6385, wide: 10, checks: [1420, 2610, 3880, 5110], half: [9, 7, 8, 9] },
   };
   const RED = [.72, .035, .03], BLUE = [.03, .13, .62], WHITE = [.85, .87, .9], DARK = [.03, .05, .11];
 

@@ -4,7 +4,7 @@
   const Snow = window.Snow ??= {}, { rooms } = Snow, { me } = rooms, ui = () => Snow.ui;
   const TEAMS = [['Red', 8], ['Blue', 1], ['Green', 2], ['Yellow', 4]].map(([name, colour]) => ({ name, colour })); // and the jacket they wear
   const CHOICES = { // every rule there is, and what can be chosen
-    mode: { race: 'Race', knockout: 'Knockout', tricks: 'Tricks' }, run: { sprint: 'Sprint', full: 'Whole mountain', own: 'Your own' }, lives: { 0: 'Endless', 1: '1', 3: '3', 5: '5', 10: '10' }, teams: { 0: 'None', 2: '2', 3: '3', 4: '4' },
+    mode: { race: 'Race', knockout: 'Knockout', tricks: 'Tricks' }, run: { sprint: 'Sprint', full: 'Full run', own: 'Your own' }, lives: { 0: 'Endless', 1: '1', 3: '3', 5: '5', 10: '10' }, teams: { 0: 'None', 2: '2', 3: '3', 4: '4' },
     win: { first: 'First one down', all: 'Everybody down' }, style: { real: 'Real', arcade: 'Arcade' }, sky: { changing: 'Changing', clear: 'Clear', snow: 'Snowing' }, crash: { on: 'On', off: 'Off' }, balls: { on: 'On', off: 'Off' },
   };
   const ABOUT = { mode: { race: 'The first to beat the course wins.', knockout: 'Every 20 seconds the last one loses a life. The last one left wins.', tricks: 'Two minutes. Jumps, spins and grabs score points.' }, lives: { 0: 'Fall as often as you like.', 1: 'One fall and you are out.' }, win: { first: 'The race is over when somebody is at the finish.', all: 'Everybody can ride to the finish.' } };

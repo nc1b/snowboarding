@@ -3,7 +3,7 @@
 // to the rider on the snow it is a body to copy (src/mirror.js).
 (() => {
   const Snow = window.Snow ??= {}, ui = () => Snow.ui, W = 320, H = 240, FULL = .5, DEAD = .06, SCAN = 2200, MEET = 5500;
-  const me = { state: 'off', seen: false, steer: 0, duck: false, up: false, points: null, scan: 0, video: null, ms: 0 }; // state: off, asking, loading, find (and scan), meet, on
+  const me = { state: 'off', seen: false, steer: 0, duck: false, up: false, points: null, scan: 0, video: null, ms: 0, count: 0, light: 99, broken: false }; // state: off, asking, loading, find (and scan), meet, on
   let game = null, stream = null, worker = null, ctx = null, zero = null, sum = null, busy = 0, awake = false, pop = 0, low = 0, lowest = 0, rose = 0, seen = 0, before = 0, kept = null, patience = 0, run = 0, met = 0;
   const NO = ' The arrow keys still work.', say = { NotAllowedError: 'The camera is blocked. Allow it beside the address bar, then try again.', NotFoundError: 'No camera found. Plug one in and try again.', NotReadableError: 'Another app is using the camera. Close it and try again.' };
 
@@ -20,13 +20,13 @@
       if (mine !== run) return;
       ctx ??= Object.assign(document.createElement('canvas'), { width: W, height: H }).getContext('2d', { willReadFrequently: true });
       set('loading'); worker = new Worker('pose-worker.js');
-      worker.onerror = (e) => { e.preventDefault?.(); if (mine === run) stop('The body scan won’t run in this browser.' + NO); };
+      worker.onerror = (e) => { e.preventDefault?.(); if (mine === run) { me.broken = true; stop('Motion sensing won’t run in this browser.' + NO); } };
       worker.onmessage = ({ data }) => {
         if (mine !== run) return;
-        if (data.type === 'ready') { awake = true; set('find'); patience = setTimeout(() => { if (mine === run && me.state === 'find') { Snow.play.waits.delete('chair'); ui().tell('I can’t see you yet. The arrow keys work, too.'); } }, 25000); look(); }
-        else if (data.type === 'pose') { busy = 0; me.ms = data.ms; read(data.pose); }
+        if (data.type === 'ready') { awake = true; set('find'); patience = setTimeout(() => { if (mine === run && me.state === 'find') { Snow.play.waits.delete('chair'); if (!document.body.classList.contains('menu-open')) ui().tell('I can’t see you yet. The arrow keys work, too.'); } }, 25000); look(); }
+        else if (data.type === 'pose') { busy = 0; me.ms = data.ms; me.count++; read(data.pose); }
         else if (data.type === 'unreadable') busy = 0;
-        else if (data.type === 'error') stop('The body scan won’t run in this browser.' + NO);
+        else if (data.type === 'error') { me.broken = true; stop('Motion sensing won’t run in this browser.' + NO); }
       };
     } catch (e) { if (mine === run) stop(say[e?.name] ?? 'The camera won’t open.' + NO); }
   }
@@ -41,7 +41,7 @@
     if (!awake || !me.video) return;
     const mine = run, now = performance.now();
     if ((!busy || now - busy > 3000) && me.video.readyState >= 2) {
-      busy = now; ctx.drawImage(me.video, 0, 0, W, H); const d = ctx.getImageData(0, 0, W, H).data;
+      busy = now; ctx.drawImage(me.video, 0, 0, W, H); const d = ctx.getImageData(0, 0, W, H).data; if (me.count % 15 === 0) { let sum = 0, n = 0; for (let i = 0; i < d.length; i += 1604) { sum += d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11; n++; } me.light = sum / n; }
       worker.postMessage({ picture: { data: d, width: W, height: H }, t: performance.timeOrigin + now }, [d.buffer]);
     }
     setTimeout(() => { if (mine === run) look(); }, 30);

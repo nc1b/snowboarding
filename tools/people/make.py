@@ -74,7 +74,7 @@ PEOPLE = [ # sex, what they are mixed from, what makes the face theirs, skin, br
  ('Sofia','female', dict(caucasian=.55, african=.2, asian=.25), {'head/head-triangular': -.0, 'head/head-invertedtriangular': .25, 'mouth/mouth-upperlip-volume-incr': .4}, 'young_caucasian_female2/young_lightskinned_female_diffuse2.png', 'eyebrow002'),
 ]
 DEPTH = {'male': .226, 'female': .219}
-U0, U1, W0, W1 = .615, 1.0, .165, .835 # the part of the skin photograph with the head on it (v from the top)
+U0, U1, W0, W1 = .615, 1.0, .165, .857 # the part of the skin photograph with the head on it (v from the top)
 SIZE, HEAD = (512, 1024), 896 # the head above; below it the neck, from another part of the photograph, and an eye
 N0, N1, M0, M1 = .238, .522, .02, .18; NW = 384
 BODY = [(q) for q, g in zip(BASE[2], BASE[3]) if g == 'body']
@@ -124,6 +124,25 @@ def blur(a, n):
         for ax in (0, 1): k = np.ones(2 * n + 1) / (2 * n + 1); a = np.apply_along_axis(lambda r: np.convolve(np.pad(r, n, 'edge'), k, 'valid'), ax, a)
     return a
 
+# The hair is fitted to one middle head for each sex, and moved on to everybody else's in the game (src/people.js): for that it has to know how far each skull is from its middle, every way
+STYLES = {'short01': 'male', 'short02': 'male', 'short03': 'male', 'short04': 'male', 'afro01': 'male', 'bob01': 'female', 'bob02': 'female', 'long01': 'female', 'ponytail01': 'female', 'braid01': 'female'}
+MIDDLE = np.array([-.015, 1.62, 0]); AROUND, UP, LOW = 32, 16, -.6 # azimuths; elevations, from here to straight up
+def shell(P): # in tenths of a millimetre
+    keep = (P[:, 1] > 1.4) & (np.abs(P[:, 2]) < .1); skull = BVHTree.FromPolygons([tuple(p) for p in P], [tuple(a for a, _ in q) for q in BODY if all(keep[a] for a, _ in q)]); R = np.full((UP, AROUND), np.nan)
+    for i in range(UP):
+        e = LOW + (np.pi / 2 - LOW) * i / (UP - 1)
+        for j in range(AROUND):
+            a = 2 * np.pi * j / AROUND; h = skull.ray_cast(Vector(MIDDLE), Vector((np.cos(e) * np.cos(a), np.sin(e), np.cos(e) * np.sin(a))), .3); R[i, j] = np.nan if h[0] is None else h[3]
+    for _ in range(40): # no skull there, but the neck: as beside it
+        if np.isnan(R).any():
+            with np.errstate(all='ignore'): near = np.stack([np.roll(R, 1, 1), np.roll(R, -1, 1), np.vstack([R[1:], R[-1:]])]); w = ~np.isnan(near); R = np.where(np.isnan(R) & w.any(0), np.where(w, near, 0).sum(0) / np.maximum(w.sum(0), 1), R)
+    return np.round(np.nan_to_num(R, nan=.09) * 1e4).astype(int).ravel().tolist()
+def roots(V, f, pos, nor, hit): # where hair grows, whichever way it is worn: painted on the skin in its colour, so that a gap never looks bald
+    y, x = np.mgrid[2:SIZE[1]:4, 2:SIZE[0]:4]; on = hit[y, x] & (pos[y, x][:, :, 1] > 1.5) & (y < HEAD); at, out = pos[y, x][on], nor[y, x][on]; out = out / (np.linalg.norm(out, axis=1)[:, None] + 1e-9); votes = np.zeros(len(at))
+    for name in STYLES:
+        d = PACK / 'hair' / name; v, vt, fc, _ = read_obj(d / f'{name}.obj'); P = f(fit(clo(d / f'{name}.mhclo'), V)); hair = BVHTree.FromPolygons([tuple(p) for p in P], [tuple(a for a, _ in q) for q in fc]); votes += [hair.ray_cast(Vector(p - n * .012), Vector(n), .11)[0] is not None for p, n in zip(at, out)]
+    m = np.zeros(on.shape, np.float32); m[on] = st(.6, .9, votes / len(STYLES)); return blur(np.asarray(Image.fromarray(m).resize(SIZE, Image.BICUBIC)), 4) * hit * st(1.538, 1.572, pos[:, :, 1]) # further down begins another part of the picture
+
 
 # ---- the faces ----
 for n in range(8):
@@ -158,7 +177,7 @@ for n in range(8):
         t = tri[r[2]]; A, B, C = (bP[a] for a, _ in t); q = np.array(r[0]); v0, v1, v2 = B - A, C - A, q - A; d00, d01, d11, d20, d21 = v0 @ v0, v0 @ v1, v1 @ v1, v2 @ v0, v2 @ v1; dn = d00 * d11 - d01 * d01
         if abs(dn) < 1e-16: continue
         b1 = (d11 * d20 - d01 * d21) / dn; b2 = (d00 * d21 - d01 * d20) / dn; u = (1 - b1 - b2) * bw[1][t[0][1]] + b1 * bw[1][t[1][1]] + b2 * bw[1][t[2][1]]; mask[y, x] = ba[int(np.clip((1 - u[1]) * ba.shape[0], 0, ba.shape[0] - 1)), int(np.clip(u[0] * ba.shape[1], 0, ba.shape[1] - 1))]
-    mask = blur(mask, 1) * 1.1
+    grows = np.clip(roots(V, f, pos, nor, hit), 0, 1); mask = np.maximum(blur(mask, 1) * 1.1, grows * .88)
     # where a beard would grow: under a line from ear to nose, over the edge of the jaw; not on the lips
     X, Y, Z = pos[:, :, 0], pos[:, :, 1], np.abs(pos[:, :, 2]); r, g, b = rgb[:, :, 0], rgb[:, :, 1], rgb[:, :, 2]; red = blur((r - (g + b) / 2) / (r + .02), 2); mouth = f(joint(V, 'mouth')[None])[0]; my = mouth[1]; tip = full[0][full[0][:, 0].argmax()]; base = np.median(red[hit & (X > .02) & (Y > 1.62)])
     line = my + .030 + (.052 - X * .5) * .55; low = my - .062 + (.05 - X) * .42; beard = st(line + .006, line - .010, Y) * st(low - .008, low + .008, Y) * st(-.03, -.012, X); lips = st(.030, .022, Z) * st(my + .014, my + .008, Y) * st(my - .016, my - .009, Y) * (X > .06); tache = st(.030, .022, Z) * st(tip[1] - .012, tip[1] - .017, Y) * st(my + .003, my + .008, Y) * (X > .06); beard = np.clip(np.maximum(beard * (1 - st(.034, .026, Z) * (Y > my - .012) * (Y < tip[1]) * (X > .07)), tache) * (1 - lips), 0, 1) * hit
@@ -178,23 +197,23 @@ for n in range(8):
             for i in range(1, rings):
                 for j in range(seg): a, b = b0 + 1 + (i - 1) * seg + j, b0 + 1 + (i - 1) * seg + (j + 1) % seg; T += [[a, b, b + seg], [a, b + seg, a + seg]]
         return [np.array(x) for x in (P, N, U, L, T)]
-    res = {'name': name, 'sex': sex, 'mouth': [float(x) for x in mouth], 'tip': [float(x) for x in tip], 'lods': []}
+    res = {'name': name, 'sex': sex, 'shell': shell(P), 'mouth': [float(x) for x in mouth], 'tip': [float(x) for x in tip], 'lods': []}
     for ratio in (1, .34, .11, .035):
         p, nn, u, ix = full if ratio == 1 else arrays(lod(o, ratio, 'l')); a = ao(bvh, p, nn) if ratio == 1 else None
         if ratio == 1: A0 = a
         else: d = ((p[:, None] - full[0][None]) ** 2).sum(2).argmin(1); a = A0[d]
         px = np.clip((u * SIZE).astype(int), 0, np.array(SIZE) - 1); rd = red[px[:, 1], px[:, 0]] - base; lip = st(.05, .12, rd) * (np.abs(p[:, 2]) < .032) * (np.abs(p[:, 1] - my) < .016) * (p[:, 0] > .06); ear = (np.abs(p[:, 2]) > .068) & (p[:, 0] < .02) & (p[:, 1] > 1.54) & (p[:, 1] < 1.64); nose = np.exp(-(((p - tip) / [.022, .018, .016]) ** 2).sum(1))
         bend = np.clip(.12 + .6 * nose + .6 * ear + .25 * lip, 0, 1); rough = np.clip(.47 - .12 * nose - .14 * lip, .1, 1); thin = np.clip(ear * .8 + nose * .15, 0, 1)
-        lots = np.stack([np.clip(a, 0, 1), bend, rough, thin], 1)
+        lots = np.stack([np.clip(a, 0, 1), bend, rough, thin], 1); p = p - nn * (grows[px[:, 1], px[:, 0]] * .005)[:, None] # under the hair the skull gives way
         if ratio > .05: e = eyes(*{1: (20, 6), .34: (12, 4), .11: (8, 2)}[ratio]); ix = np.concatenate([ix, e[4] + len(p)]); p, nn, u, lots = (np.concatenate(x) for x in ((p, e[0]), (nn, e[1]), (u, e[2]), (lots, e[3])))
         res['lods'].append([p, nn, u, lots, ix])
     np.savez_compressed(OUT / f'face{n}.npz', **{f'{i}_{j}': x for i, l in enumerate(res['lods']) for j, x in enumerate(l)}); json.dump({k: v for k, v in res.items() if k != 'lods'}, open(OUT / f'face{n}.json', 'w')); print(name, [len(l[0]) for l in res['lods']], 'mask', round(float(mask.max()), 2), 'beard', round(float(beard.mean()), 3), 'k', round(k, 3))
 
 
 # ---- the hair ----
-STYLES = {'short01': 'male', 'short02': 'male', 'short03': 'male', 'short04': 'male', 'afro01': 'male', 'bob01': 'female', 'bob02': 'female', 'long01': 'female', 'ponytail01': 'female', 'braid01': 'female'}
+shells = {}
 for name in STYLES:
-    sex = STYLES[name]; bpy.ops.wm.read_factory_settings(use_empty=True); V = person(mix(sex, caucasian=.6, asian=.2, african=.2)); f, s = place(V); body = sorted({a for q in BODY for a, _ in q}); Q = f(V[body]); H = Q[Q[:, 1] > 1.47]; f, s = place(V, DEPTH[sex] / (H[:, 0].max() - H[:, 0].min()))
+    sex = STYLES[name]; bpy.ops.wm.read_factory_settings(use_empty=True); V = person(mix(sex, caucasian=.6, asian=.2, african=.2)); f, s = place(V); body = sorted({a for q in BODY for a, _ in q}); Q = f(V[body]); H = Q[Q[:, 1] > 1.47]; f, s = place(V, DEPTH[sex] / (H[:, 0].max() - H[:, 0].min())); shells[sex] = shells.get(sex) or shell(f(V))
     d = PACK / 'hair' / name; v, vt, fc, _ = read_obj(d / f'{name}.obj'); P = f(fit(clo(d / f'{name}.mhclo'), V)); co, faces, uv = cut(P, fc, np.ones(len(P), bool), vt, crop=False); o = mesh(name, co, faces, uv); full = arrays(lod(o, 1, 'f'))
     bvh = BVHTree.FromPolygons([tuple(p) for p in full[0]], [tuple(map(int, t)) for t in full[3]]); c = np.array([-.015, 1.62, 0]); out = []
     sk = arrays(lod(mesh('head', *cut(f(V), BODY, (f(V)[:, 1] > 1.4) & (np.abs(f(V)[:, 2]) < .1), BASE[1])), 1, 's')); skull = BVHTree.FromPolygons([tuple(p) for p in sk[0]], [tuple(map(int, t)) for t in sk[3]])
@@ -209,7 +228,7 @@ for name in STYLES:
 
 
 # ---- small enough for a web page ----
-DST = pathlib.Path(__file__).resolve().parents[2] / 'assets'; blob=bytearray(); head={'faces':[],'hairs':{},'things':{}}
+DST = pathlib.Path(__file__).resolve().parents[2] / 'assets'; blob=bytearray(); head={'faces':[],'hairs':{},'things':{},'middle':shells,'fitted':STYLES}
 def lods(npz):
     d=np.load(npz); n=max(int(k.split('_')[0]) for k in d.files)+1; out=[]
     for i in range(n):

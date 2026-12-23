@@ -52,7 +52,7 @@
     { name: 'Jump', how: () => (camera() ? 'Duck, then stand up fast.' : `Hold ${key('Space')}, then let go.`), why: 'Land with the board pointing the way you fly, knees soft.', did(s, r) { for (const e of r.events) { if (e.type === 'pop') s.up = true; if (e.type === 'land' && s.up) s.ok = true; if (e.type === 'fall') s.up = false; } return s.ok ? 1 : s.up ? .5 : 0; } },
   ];
   const school = { on: false, n: 0, part: 0, passed: 0, STEPS,
-    start() { if (!game) return ui().tell('As soon as the mountain is here.'); if (Snow.rooms.role) return ui().tell('The school is for one. Leave the room first.'); Snow.play.stop(); if (!game.play.mode) game.parts.ui.keysBtn.onclick(); game.flow.home(); Object.assign(school, { on: true, n: 0, part: 0, passed: 0, s: {} }); ui().refresh(); },
+    start() { if (!game) return ui().tell('As soon as the mountain is here.'); if (Snow.rooms.role) return ui().tell('The school is for one. Leave the room first.'); Snow.home.leave(); Snow.play.stop(); if (!game.play.mode) game.parts.ui.keysBtn.onclick(); game.flow.home(); Object.assign(school, { on: true, n: 0, part: 0, passed: 0, s: {} }); ui().refresh(); },
     skip() { if (!school.on) return; school.passed = 0; school.s = {}; school.part = 0; if (++school.n >= STEPS.length) school.end(true); ui().refresh(); },
     end(all = false) { if (!school.on) return; school.on = false; ui().refresh(); if (all) ui().tell('That is snowboarding: you can turn, stop and jump. Now race somebody.', 7000); },
     get step() { const x = STEPS[school.n]; return x && game ? { name: x.name, how: x.how(), why: x.why } : null; } };

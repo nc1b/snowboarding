@@ -7,7 +7,7 @@ import base64, gzip, hashlib, json, pathlib, re, secrets, sys
 ROOT = pathlib.Path(__file__).resolve().parent
 ASSETS, SRC = ROOT / 'assets', ROOT / 'src'
 TYPES = {'.wasm': 'application/wasm', '.webp': 'image/webp', '.js': 'text/javascript', '.woff2': 'font/woff2', '.opus': 'audio/ogg', '.bin': 'application/octet-stream'}
-OURS = ['boot.js', 'vendor/peerjs.min.js', 'rooms.js', 'rules.js', 'people.js', 'riders.js', 'course.js', 'rivals.js', 'music.js', 'play.js', 'weather.js', 'real.js', 'crash.js', 'mirror.js', 'chair.js', 'goggles.js', 'settings.js', 'panel.js', 'office.js', 'wardrobe.js']  # in this order
+OURS = ['boot.js', 'vendor/peerjs.min.js', 'rooms.js', 'rules.js', 'people.js', 'riders.js', 'course.js', 'rivals.js', 'music.js', 'play.js', 'weather.js', 'real.js', 'crash.js', 'mirror.js', 'chair.js', 'motion.js', 'goggles.js', 'stage.js', 'settings.js', 'check.js', 'panel.js', 'office.js', 'wardrobe.js', 'home.js']  # in this order
 
 
 if '--leader' in sys.argv:  # only a slow one-way hash of it goes into the file: who reads that still doesn't know the code
@@ -78,9 +78,10 @@ def peopled(code):
     code = swap(code, 'uniform sampler2D uMap,uShape; uniform int uSort; uniform vec2 uClear;', 'uniform sampler2D uMap,uShape; uniform int uSort; uniform vec4 uLook[3]; uniform vec2 uClear;')
     changed = 0
     for old, new in (
-        ('vec3 c=texture2D(uMap,vU).rgb, s=texture2D(uShape,vU).rgb; vec3 n=bent(N,s.xy*2.-1.);', 'vec4 look=texture2D(uMap,vU); vec3 c=look.rgb, s=texture2D(uShape,vU).rgb; if(uLook[0].w>.5){ c=pow(c,vec3(2.2)); c=vLot.z<.15?mix(c,c*uLook[2].rgb,1.-look.a):mix(c*uLook[0].rgb,uLook[1].rgb*.25,(1.-look.a)*.9); } vec3 n=bent(N,s.xy*2.-1.);'),
+        ('vec3 c=texture2D(uMap,vU).rgb, s=texture2D(uShape,vU).rgb; vec3 n=bent(N,s.xy*2.-1.);', 'vec4 look=texture2D(uMap,vU); vec3 c=look.rgb, s=texture2D(uShape,vU).rgb; if(uLook[0].w>.5){ c=pow(c,vec3(2.2)); c=vLot.z<.15?mix(c,c*uLook[2].rgb,1.-look.a):mix(c*uLook[0].rgb,uLook[1].rgb*mix(.25,1.15,smoothstep(.14,.17,distance(vU*vec2(1.,2.),vec2(.586,.88)))),(1.-look.a)*.9); } vec3 n=bent(N,s.xy*2.-1.);'),
         ('vec3 c=texture2D(uMap,vU).rgb, s=texture2D(uShape,vU).rgb; vec2 t=(s.xy*2.-1.)', 'vec3 c=texture2D(uMap,vU).rgb, s=texture2D(uShape,vU).rgb; if(uLook[2].w>.5){ float top=max(c.r,max(c.g,c.b)), hue=smoothstep(.25,.6,(top-min(c.r,min(c.g,c.b)))/max(top,.001)); c=mix(c,uLook[2].rgb*(c.b>c.r?top/.235:.45*top/.71),hue); } vec2 t=(s.xy*2.-1.)'),
         ('vec3 c=mix(vec3(.100,.051,.026),vec3(.305,.164,.080),id*id*.55+.36*vLot.w)', 'vec3 c=mix(uLook[1].w>.5?uLook[1].rgb*.34:vec3(.100,.051,.026),uLook[1].w>.5?uLook[1].rgb:vec3(.305,.164,.080),id*id*.55+.36*vLot.w)'),
+        ('+sqrt(c)*p2*.22)+uSunColor*sqrt(c)*(', '+sqrt(c)*p2*.22*(uLook[1].w>.5?smoothstep(0.,.24,uLook[1].r+.02):1.))+uSunColor*(uLook[1].w>.5?smoothstep(0.,.24,uLook[1].r+.02):1.)*sqrt(c)*('),  # its shine was made for brown hair: black would turn grey in the sun
     ):
         assert code.count(old) <= 1
         changed += code.count(old)
@@ -172,11 +173,12 @@ credits.append({'name': 'PeerJS', 'by': 'Michelle Bu, Eric Zhang and the PeerJS 
 files['credits.wasm'] = pack(json.dumps(credits, ensure_ascii=False).encode(), b'credits')
 files['game.wasm'] = pack(game.encode(), b'game')
 
-page = (SRC / 'index.html').read_text()
+page, logo = (SRC / 'index.html').read_text(), data('logo.webp')
+del files['logo.webp']
 for name in ('first-wide.webp', 'first-tall.webp', 'jost.woff2'):
     page = swap(page, '{{%s}}' % name, data(name))
     del files[name]
-scripts = [f'window.Snow={{files:{json.dumps(list(files))},leader:{(SRC / "leader.json").read_text().strip() if (SRC / "leader.json").exists() else "null"},line:{json.dumps(course, separators=(",", ":"))}}}'] + [(SRC / f).read_text().replace("${'{{panel.css}}'}", (SRC / 'panel.css').read_text()) for f in OURS]
+scripts = [f'window.Snow={{files:{json.dumps(list(files))},leader:{(SRC / "leader.json").read_text().strip() if (SRC / "leader.json").exists() else "null"},line:{json.dumps(course, separators=(",", ":"))}}}'] + [(SRC / f).read_text().replace("${'{{panel.css}}'}", (SRC / 'panel.css').read_text()).replace('{{logo.webp}}', logo) for f in OURS]
 assert not any('</script' in s for s in scripts)
 page = swap(page, '{{everything}}', '\n'.join([f'<script>{s}</script>' for s in scripts] + [
     f'<script type="text/plain" data-file="{n}" data-type="{kind(n)}">{text64(b)}</script>' for n, b in files.items()]))

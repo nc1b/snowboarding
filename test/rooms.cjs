@@ -13,7 +13,7 @@ let bad = 0; const ok = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} ${m}`); 
     await p.setContent('<title>x</title><body style="background:#6a8eb7;margin:0"><canvas id="view" tabindex="0"></canvas>');
     await p.evaluate((lookup) => { window.Snow = { files: [], lookup, line: Array.from({ length: 160 }, (_, i) => [40 * Math.sin(i / 9), 2400 - i * 42]) }; window.leaked = 0; for (const t of ['keydown', 'click', 'pointerdown']) addEventListener(t, () => { window.leaked++; }); }, live ? {} : { host: '127.0.0.1', port: 9010, path: '/', secure: false });
     for (const f of parts) await p.addScriptTag({ content: src(f) });
-    await p.click('#open'); await p.fill('#name', name); return p;
+    await p.click('#home [data-of=friends]'); await p.fill('#name', name); return p;
   };
   const state = (p) => p.evaluate(() => ({ role: Snow.rooms.role, id: Snow.rooms.me.id, colour: Snow.rooms.me.colour, riders: [...Snow.rooms.riders.values()], code: Snow.rooms.code, said: Snow.ui && document.querySelector('#snow').shadowRoot.querySelector('#say').textContent }));
   const size = (p, n, ms = 10000) => p.waitForFunction((n) => Snow.rooms.riders.size === n, n, { timeout: ms });
@@ -38,7 +38,7 @@ let bad = 0; const ok = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} ${m}`); 
   await guests[0].evaluate(() => { document.querySelector('#snow').shadowRoot.getElementById('panel').hidden && Snow.office.open(true); Snow.office.acts.page('rider'); }); for (const x of ['girl:1', 'skin:4', 'hair:8', 'tone:6']) await guests[0].click(`[data-of="${x}"]`); await guests[0].evaluate(() => { Snow.office.acts.page('race'); Snow.office.open(false); }); await guests[0].waitForTimeout(400);
   ok((await Promise.all(people.map((p, i) => i === 1 || p.evaluate((id) => { const l = Snow.riders.shown.get(id).look; return l.girl === 1 && l.skin === 4 && l.hair === 8 && l.tone === 6; }, all[1].id)))).every(Boolean), 'everybody sees the rider somebody has chosen: a girl, brown skin, a blue ponytail');
   ok((await Promise.all(people.map((p) => p.evaluate(() => window.leaked)))).every((n) => n === 0), 'nothing typed or clicked in the panel reaches the game');
-  if (shots) { await host.screenshot({ path: `${shots}/ui-room.png` }); await guests[0].click('#open'); await guests[0].screenshot({ path: `${shots}/ui-guest.png` }); }
+  if (shots) { await host.screenshot({ path: `${shots}/ui-room.png` }); await guests[0].evaluate(() => Snow.office.open(true)); await guests[0].screenshot({ path: `${shots}/ui-guest.png` }); }
 
   // moves and messages, passed on by the host and never under somebody else's name
   await Promise.all(people.map((p) => p.evaluate(() => { window.got = { moves: new Set(), emoji: [] }; Snow.rooms.on('moves', (id) => got.moves.add(id)); Snow.rooms.on('message', (m, from) => { if (m.k === 'emoji') got.emoji.push([from, m.i]); }); })));
@@ -56,10 +56,10 @@ let bad = 0; const ok = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} ${m}`); 
     await late.goto('about:blank'); await Promise.all(people.slice(0, 9).map((p) => size(p, 8, 3000))); ok(true, 'closing the page is noticed at once');
     await guests[7].context().close(); const gone = Date.now(); await Promise.all(people.slice(0, 8).map((p) => size(p, 7, 25000))); ok(true, `a computer that just dies, after ${((Date.now() - gone) / 1000).toFixed(0)} s`);
   }
-  await guests[0].evaluate(() => Snow.ui && document.querySelector('#snow').shadowRoot.querySelector('#panel').hidden) && await guests[0].click('#open');
+  await guests[0].evaluate(() => Snow.ui && document.querySelector('#snow').shadowRoot.querySelector('#panel').hidden && Snow.office.show('race'));
   await guests[0].click('[data-do=leave]'); await size(host, MANY - (live ? 2 : 4)); ok((await state(guests[0])).role === null, 'a guest can leave');
   await type(guests[0], code); await size(host, MANY - (live ? 1 : 3)); ok(true, 'and come back with the same code');
   await host.click('[data-do=leave]'); ok(await said(guests[1], /closed/), 'when the host closes the room, everybody is told'); ok((await state(guests[1])).riders.length === 0, 'and rides on alone');
-  await type(await (async () => { if (await guests[1].evaluate(() => document.querySelector('#snow').shadowRoot.querySelector('#panel').hidden)) await guests[1].click('#open'); return guests[1]; })(), code); ok(await said(guests[1], /no open room/), 'a closed room’s code is dead');
+  await type(await (async () => { if (await guests[1].evaluate(() => document.querySelector('#snow').shadowRoot.querySelector('#panel').hidden)) await guests[1].click('#home [data-of=friends]'); return guests[1]; })(), code); ok(await said(guests[1], /no open room/), 'a closed room’s code is dead');
   await b.close(); server?.close?.(); console.log(bad ? `${bad} FAILED` : 'all good'); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error(String(e.stack).slice(0, 700)); process.exit(1); });

@@ -4,12 +4,12 @@ const T = require('./mountain.cjs'), { ok } = T, live = process.argv.includes('-
 (async () => {
   const server = live ? null : require('peer').PeerServer({ host: '127.0.0.1', port: 9017, path: '/' }), lookup = live ? null : { host: '127.0.0.1', port: 9017, path: '/', secure: false };
   const proxy = live && process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY } } : {}, browsers = await Promise.all([T.launch([], proxy), T.launch([], proxy)]);
-  const [ana, ben] = await Promise.all(browsers.map((b, i) => T.open(b, { blind: true, name: ['Ana', 'Ben'][i], lookup, until: 'people and lifts' }))), both = [ana, ben];
+  const [ana, ben] = await Promise.all(browsers.map((b, i) => T.open(b, { blind: true, name: ['Ana', 'Ben'][i], lookup, until: 'everything' }))), both = [ana, ben];
   const until = (p, f, a, ms = 20000) => p.waitForFunction(f, a, { timeout: ms, polling: 50 }).then(() => true, () => false), tap = (p, s) => p.locator(s).evaluate((e) => e.click());
   await Promise.all(both.map((p) => p.evaluate(() => { window.at = (s, k = 0) => { const q = Snow.course.spot(s); return [q.x - q.dz * k, q.z + q.dx * k, Math.atan2(q.dx, -q.dz)]; }; window.said = []; const was = Snow.ui.tell; Snow.ui.tell = (...a) => { said.push(a[0]); was(...a); }; })));
 
-  await tap(ana, '#open'); await ana.fill('#name', 'Ana'); await tap(ana, '[data-do=host]'); ok(await until(ana, () => Snow.rooms.code), 'Ana starts a room'); const code = await ana.evaluate(() => Snow.rooms.code);
-  await tap(ben, '#open'); await ben.fill('#name', 'Ben'); const t = Date.now(); await ben.locator('#code').pressSequentially(code); ok(await until(ben, () => Snow.rooms.inside) && await until(ana, () => Snow.rooms.riders.size === 1), `Ben types ${code} and is in, ${((Date.now() - t) / 1000).toFixed(1)} s later`);
+  await tap(ana, '#home [data-of=friends]'); await ana.fill('#name', 'Ana'); await tap(ana, '[data-do=host]'); ok(await until(ana, () => Snow.rooms.code), 'Ana starts a room'); const code = await ana.evaluate(() => Snow.rooms.code);
+  await tap(ben, '#home [data-of=friends]'); await ben.fill('#name', 'Ben'); const t = Date.now(); await ben.locator('#code').pressSequentially(code); ok(await until(ben, () => Snow.rooms.inside) && await until(ana, () => Snow.rooms.riders.size === 1), `Ben types ${code} and is in, ${((Date.now() - t) / 1000).toFixed(1)} s later`);
   await ana.evaluate(() => Snow.weather.choose('snow')); ok(await until(ben, () => Snow.weather.me.want > .5), 'it snows for both when Ana wants it to');
 
   await ana.evaluate(() => { Snow.rules.ask('set', { rules: { win: 'all', lives: '5', teams: '2' } }); }); ok(await until(ben, () => Snow.rules.now.lives === '5' && Snow.rules.now.teams === '2'), 'Ana’s rules reach Ben'); await ana.evaluate(() => document.querySelector('#snow').shadowRoot.querySelector('[data-do=race]').click());

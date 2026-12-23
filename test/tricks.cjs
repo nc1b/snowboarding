@@ -3,7 +3,7 @@ const T = require('./mountain.cjs'), { ok } = T;
 (async () => {
   const b = await T.launch(), p = await T.open(b, { blind: true });
   const until = (f, a, ms = 20000) => p.waitForFunction(f, a, { timeout: ms, polling: 100 }).then(() => true, () => false);
-  await p.keyboard.press('ArrowDown'); ok(await until(() => Snow.game.flow.state === 'ride'), 'a key starts the ride');
+  for (const k of ['ArrowDown', 'ArrowDown', 'Enter']) await p.keyboard.press(k); ok(await until(() => Snow.game.flow.state === 'ride'), 'Down, Down, Enter on the first screen: a free ride begins');
 
   const said = await p.evaluate(() => { const P = Math.PI, t = (o) => { const x = Snow.play.trick(o); return x && `${x.name} ${x.points}`; }; return [t({ spun: .4, air: .4 }), t({ spun: 2 * P, air: 1 }), t({ flips: 1, way: -1, spun: -P, air: 1.2, grabs: new Map([['indy', .8]]) }), t({ flips: 2, way: 1, air: 1.6 }), t({ air: 2 }), t({ rail: 1 }), t({ drop: 20, air: 1.5 })]; });
   ok(said[0] === null && /^360 460$/.test(said[1]) && /^Backflip 180 Indy \d+$/.test(said[2]) && /^Double Frontflip/.test(said[3]) && /^Big air 200$/.test(said[4]) && /^Rail slide/.test(said[5]) && /^Big air 20 m drop/.test(said[6]), `tricks have names: ${said.join(' | ')}`);

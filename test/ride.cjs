@@ -14,7 +14,7 @@ const { launch, open, ok, done, fail } = require('./mountain.cjs');
       }
       Snow.held = true; return { t, far: Math.hypot(r.pos.x - x, r.pos.z - z), v: r.speed, fell, edge: r.edge, top, log, off: Math.abs(((Math.atan2(Math.sin(r.heading - r.fallLine), Math.cos(r.heading - r.fallLine))) * 57.3)) };
     };
-    Snow.game.parts.ui.keysBtn.onclick(); Snow.held = true; // between two runs the game's own steps stand still, and during one it has no turn
+    Snow.home.leave(); Snow.held = true; // between two runs the game's own steps stand still, and during one it has no turn
   });
   const run = (...a) => p.evaluate(([style, snow, v, plan, most]) => window.go(style, snow, v, eval(plan), most), a);
   const left = '(t)=>({brake:1,steer:-.6})', right = '(t)=>({brake:1,steer:.6})';

@@ -65,6 +65,14 @@
   }
   const all = (m, but) => { for (const l of links) if (l.open && l.id !== null && l !== but) l.say(m); };
 
+  // ---- would it work here? The lookup service has to answer, and two computers have to find a way to each other ----
+  async function check() { // good: yes; near: perhaps only within this network; unreachable: no
+    if (role) return 'good'; let p = null;
+    const answers = await new Promise((ok) => { setTimeout(() => ok(false), 9000); try { p = new window.Peer(`snowbody-check-${dice(12)}`, { debug: 0, config: ICE, ...Snow.lookup }); p.on('open', () => ok(true)); p.on('error', () => ok(false)); } catch { ok(false); } }); p?.destroy();
+    if (!answers) return 'unreachable'; if (!window.RTCPeerConnection) return 'near'; const pc = new RTCPeerConnection(ICE);
+    const out = await new Promise((ok) => { setTimeout(() => ok(false), 6000); pc.onicecandidate = (e) => { if (!e.candidate) ok(false); else if (/ typ (srflx|relay)/.test(e.candidate.candidate)) ok(true); }; pc.createDataChannel('x'); pc.createOffer().then((o) => pc.setLocalDescription(o)).catch(() => ok(false)); }); pc.close(); return out ? 'good' : 'near';
+  }
+
   // ---- the lookup service ----
   const open = (id) => new Promise((ok) => {
     let p, over = false, wait = 2000; const mine = visit;
@@ -205,6 +213,6 @@
   }
 
   addEventListener('pagehide', () => { for (const l of [...links]) drop(l); peer?.destroy(); });
-  Snow.rooms = { MOST, me, riders, on, tell, clean, normal, host, join, leave, kick, lock, send, move,
+  Snow.rooms = { MOST, me, riders, on, tell, clean, normal, host, join, leave, kick, lock, send, move, check,
     get role() { return role; }, get code() { return code; }, get locked() { return locked; }, get inside() { return inside; }, here(t) { return clock && Number.isFinite(t) ? t - clock.ahead : null; }, get links() { return links; } };
 })();
