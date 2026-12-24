@@ -63,5 +63,6 @@
     return cast.map((c, i) => new Rival(c, { pace: L.pace + (i / Math.max(1, n - 1) - .5) * 2 * L.spread, push: L.push }, (i % 2 ? 1 : -1) * (1.5 + i * 1.1)));
   }
   const release = (list) => { for (const r of list) bodies.push(r.body); };
-  Snow.rivals = { LEVELS, CAST, LOOKS, gather, release, ready(g) { game = g; const idle = () => { if (!performance.getEntriesByName('everything').length) return setTimeout(idle, 1500); Snow.street.ahead(CAST.map(([n, colour, bib]) => [LOOKS[n][5], colour, bib])); }; setTimeout(idle, 4000); } };
+  const preload = () => Snow.street.ahead(CAST.map(([n, colour, bib]) => [LOOKS[n][5], colour, bib]));
+  Snow.rivals = { LEVELS, CAST, LOOKS, gather, release, preload, ready(g) { game = g; } };
 })();

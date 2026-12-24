@@ -1,7 +1,7 @@
 // Running into somebody: both go down, slide, get up and ride on. With the computer's riders, stepped by hand; what a friend's screen says is played by a message.
 const { launch, open, look, ok, done, fail } = require('./mountain.cjs');
 (async () => {
-  const b = await launch(), p = await open(b, { blind: true, until: 'everything' }); // the lifts are still being built when the ride is open already, and with a made-up graphics card that stops everything for seconds
+  const b = await launch(), p = await open(b, { blind: true, until: 'everything' });
   await p.evaluate(() => { window.at = (s, k = 0) => { const q = Snow.course.spot(s); return [q.x - q.dz * k, q.z + q.dx * k, Math.atan2(q.dx, -q.dz)]; }; Snow.play.begin({ mode: 'race', run: 'sprint', level: 'medium' }); });
   await p.waitForFunction(() => Snow.game.flow.state === 'ride', null, { timeout: 20000, polling: 100 });
   const meet = (mine, theirs, gap) => p.evaluate(async ([mine, theirs, gap]) => { // we come from behind, straight at one of them; the others are far away

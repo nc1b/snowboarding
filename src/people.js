@@ -47,7 +47,12 @@
     const ix = []; for (let i = 0; i < nt; i++) { const a = t[i], b = t[nt + i], c = t[2 * nt + i]; if (!(gone[a] && gone[b] && gone[c])) ix.push(a, b, c); }
     const g = new Geo(); g.setAttribute('position', new Attr(p, 3)); g.setAttribute('normal', new Attr(nor, 3)); g.setAttribute('uv', new Attr(uv, 2)); g.setAttribute('lot', new Attr(lot, 4, true)); g.setAttribute('skinIndex', new Attr(joint, 4)); g.setAttribute('skinWeight', new Attr(much, 4, true)); g.setIndex(new Attr(Uint16Array.from(ix), 1)); shapes.set(id, g); return g;
   }
-  function picture(name) { // comes when it is there; until then a plain one
+  async function preload() {
+    await load();
+    // The same textures are shared by the wardrobe, the player and every opponent.
+    await Promise.all(Snow.files.filter((n) => /^(skin\d+|pore\d+|hair-.+)\.webp$/.test(n)).map((n) => picture(n.slice(0, -5)).there));
+  }
+  function picture(name) {
     if (pictures.has(name)) return pictures.get(name); const t = { value: null }; pictures.set(name, t);
     t.there = fetch(`${name}.webp`).then((r) => r.blob()).then((b) => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then((im) => { const x = new Texture(im); x.flipY = false; x.generateMipmaps = true; x.minFilter = 1008; x.anisotropy = 8; x.wrapS = x.wrapT = 1001; x.premultiplyAlpha = false; x.needsUpdate = true; t.value = x; }).catch((e) => console.warn('people', name, e)); return t;
   }
@@ -118,5 +123,5 @@
 
   Snow.people = { SKINS, HAIR, TONES, PLAIN, goggles, clean, pack, chance, Person, stays, frame, thing, dress, load, again() { on = ''; }, get clad() { return clad; }, get there() { return !!book; }, get dressed() { return ever; }, // from then on we are who we chose to be, not the game's own rider
    
-    ready(g) { game = g; const skin = g.rider.group.children[0].children[0]; Geo = skin.geometry.constructor; while (Object.getPrototypeOf(Geo).name || Object.getPrototypeOf(Geo) !== Function.prototype && Object.getPrototypeOf(Geo.prototype)?.setAttribute) { const up = Object.getPrototypeOf(Geo); if (!up.prototype?.setAttribute) break; Geo = up; } Attr = skin.geometry.index.constructor; Texture = Object.getPrototypeOf(skin.skeleton.boneTexture.constructor); V4 = g.rider.group.children[0].children.map((m) => m.material.uniforms?.uPast?.value?.constructor).find(Boolean); Snow.street.ready(g, Texture); load().catch((e) => console.warn('people', e)); } };
+    ready(g) { game = g; const skin = g.rider.group.children[0].children[0]; Geo = skin.geometry.constructor; while (Object.getPrototypeOf(Geo).name || Object.getPrototypeOf(Geo) !== Function.prototype && Object.getPrototypeOf(Geo.prototype)?.setAttribute) { const up = Object.getPrototypeOf(Geo); if (!up.prototype?.setAttribute) break; Geo = up; } Attr = skin.geometry.index.constructor; Texture = Object.getPrototypeOf(skin.skeleton.boneTexture.constructor); V4 = g.rider.group.children[0].children.map((m) => m.material.uniforms?.uPast?.value?.constructor).find(Boolean); Snow.street.ready(g, Texture); this.prepared = preload().catch((e) => console.warn('people', e)); } };
 })();

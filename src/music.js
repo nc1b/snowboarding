@@ -20,13 +20,27 @@
     } catch { dead = TRACKS.length; give(); }
   }
   function give() { Snow.tunes = false; game?.audio.own?.(); } // nothing of ours will play here: the game's own again
-  async function deck(i) { // one track, ready to play
-    const t = TRACKS[i];
-    if (!t.el) {
-      const b = await (await fetch(t.file)).blob(), el = t.el = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/ogg; codecs=opus' }))); el.preload = 'auto';
-      t.gain = ctx.createGain(); t.gain.gain.value = 0; ctx.createMediaElementSource(el).connect(t.gain).connect(filter);
-      await new Promise((ok, no) => { if (el.readyState >= 2) ok(); else { el.addEventListener('canplay', ok, { once: true }); el.addEventListener('error', () => no(new Error(t.name)), { once: true }); } });
+  function prepare(t) {
+    return t.ready ??= (async () => {
+      const b = await (await fetch(t.file)).blob(), el = t.el = new Audio();
+      el.preload = 'auto';
+      await new Promise((ok, no) => {
+        el.addEventListener('canplay', ok, { once: true });
+        el.addEventListener('error', () => no(new Error(t.name)), { once: true });
+        el.src = URL.createObjectURL(new Blob([b], { type: 'audio/ogg; codecs=opus' }));
+      });
       el.addEventListener('ended', () => { if (now_ === t) play(next); });
+    })();
+  }
+  function preload() {
+    // Browsers may postpone canplay until the first tap. Never block riding on it.
+    return Promise.race([Promise.allSettled(TRACKS.map(prepare)), new Promise((ok) => setTimeout(ok, 5000))]);
+  }
+  async function deck(i) {
+    const t = TRACKS[i];
+    await prepare(t);
+    if (!t.gain) {
+      t.gain = ctx.createGain(); t.gain.gain.value = 0; ctx.createMediaElementSource(t.el).connect(t.gain).connect(filter);
     }
     return t;
   }
@@ -36,26 +50,41 @@
     next = (i + 1) % TRACKS.length;
     let t; try { t = await deck(i); } catch (e) { console.warn('music', e); if (++dead >= TRACKS.length) give(); else if (mine === asked) play(next); return; }
     if (mine !== asked) return;
-    const old = now_; now_ = t; const c = ctx.currentTime;
+    const old = now_; now_ = t; want = null; t.el.playbackRate = 1; const c = ctx.currentTime;
     if (old && old !== t) { old.gain.gain.cancelScheduledValues(c); old.gain.gain.setTargetAtTime(0, c, fade / 3); setTimeout(() => { if (now_ !== old) old.el.pause(); }, fade * 1500 + 200); }
-    t.el.currentTime = typeof from === 'function' ? Math.max(0, from()) : from; t.gain.gain.cancelScheduledValues(c); t.gain.gain.setTargetAtTime(1, c, fade / 4);
-    if (!quiet) t.el.play().catch(() => {});
+    const offset = typeof from === 'function' ? from() : from;
+    t.el.currentTime = Math.max(0, offset); t.gain.gain.cancelScheduledValues(c); t.gain.gain.setTargetAtTime(1, c, fade / 4);
+    if (offset < 0) { t.el.pause(); quiet = true; }
+    else if (!quiet) t.el.play().catch(() => {});
     if (old !== t || !told) { told = true; Snow.ui?.song?.(t.name, t.by); }
   }
   let told = false;
 
   // go: when the race starts, on this page's clock. The track is begun so that its drop comes then.
-  function race(go) { const i = next, t = TRACKS[i], lead = () => t.drop - (go - performance.now()) / 1000; want = { go, t }; play(i, () => lead(), .3); if (lead() < 0) setTimeout(() => { if (want?.go === go && now_ === t) { t.el.currentTime = 0; t.el.play().catch(() => {}); } }, -lead() * 1000); }
+  function race(go) {
+    const i = next, t = TRACKS[i], lead = () => t.drop - (go - performance.now()) / 1000;
+    // Start syncing when the new track is ready. Until then frames still see the old track.
+    play(i, () => { want = { go, t }; return lead(); }, .3);
+  }
   const skip = () => play(next);
 
   function frame(now, dt) {
     if (!ctx || !game) return;
-    const r = game.ride, s = game.flow.state, on = game.audio.stage === 0 && !document.hidden && dead < TRACKS.length && !!now_;
+    const r = game.ride, s = game.flow.state, on = game.audio.stage === 0 && !document.hidden && dead < TRACKS.length && !!now_ && (!want || now >= want.go - want.t.drop * 1000);
     if (on && ctx.state === 'suspended') ctx.resume().catch(() => {});
     if (on === quiet) { quiet = !on; if (on) now_.el.play().catch(() => {}); else setTimeout(() => { if (quiet) now_?.el.pause(); }, 900); } // M, or another tab
-    if (want) { // on the beat: whatever starting took is made good before the count is over
-      const left = want.go - now, t = want.t; if (left < -200 || now_ !== t) want = null;
-      else if (left > 250 && left < 2600 && !t.el.paused && t.el.readyState >= 3) { const off = t.el.currentTime - (t.drop - left / 1000); if (Math.abs(off) > .4) t.el.currentTime -= off; else t.el.playbackRate = Math.abs(off) > .012 ? 1 - Math.max(-.06, Math.min(.06, off * 1.5)) : 1; } else if (left <= 250) t.el.playbackRate = 1;
+    if (want) {
+      const left = want.go - now, { el, drop } = want.t, target = drop - left / 1000;
+      if (target >= 0 && left < 2600 && on && !el.paused && el.readyState >= 2) {
+        const off = el.currentTime - target;
+        // A slow frame can skip the end of the countdown. Correct large delays once on Go, too.
+        if (Math.abs(off) > .18 && !el.seeking) el.currentTime = target;
+        else if (left > 250) el.playbackRate = Math.abs(off) > .012 ? 1 - Math.max(-.06, Math.min(.06, off * 1.5)) : 1;
+      }
+      if (left <= 250) el.playbackRate = 1;
+      // A seek can still be pending on Go after a slow frame. Give it a chance
+      // to finish before we stop checking the new track against the race clock.
+      if (left <= 0 && (!on || left < -2500 || (!el.seeking && el.readyState >= 2))) want = null;
     }
     if (now_?.end && now_.el.currentTime > now_.end && next !== undefined && !now_.over) { const t = now_; t.over = true; play(next, 0, 2).finally(() => { t.over = false; }); }
     const air = r.air && r.airTime > .3 && s === 'ride'; if (wasAir && !air && !(r.down > 0)) landed = now; wasAir = air;
@@ -65,6 +94,6 @@
     if (Snow.play?.boosting) vol *= 1.08;
     const c = ctx.currentTime, F = Math.log(open), G = on ? LOUD * vol * (Snow.settings?.me.music ?? .8) / .8 : 0; if (Math.abs(F - cut) > .02) { filter.frequency.setTargetAtTime(open, c, F > cut ? .045 : .13); cut = F; } if (Math.abs(G - loud) > .004) { bus.gain.setTargetAtTime(G, c, G > loud ? .06 : .16); loud = G; }
   }
-  for (const t of ['pointerup', 'keydown', 'touchend']) addEventListener(t, () => { if (!ctx) { wake(); if (ctx && !now_) play(0); } }, { capture: true, passive: true });
-  Snow.music = { TRACKS, play, race, skip, frame, ready(g) { game = g; if (dead >= TRACKS.length) give(); }, get track() { return now_; }, get level() { return { cut: Math.exp(cut), loud, quiet, state: ctx?.state, at: now_?.el.currentTime }; }, get ctx() { return ctx; } };
+  for (const t of ['pointerup', 'keydown', 'touchend']) addEventListener(t, () => { if (!Snow.loading && !ctx) { wake(); if (ctx && !now_) play(0); } }, { capture: true, passive: true });
+  Snow.music = { TRACKS, preload, play, race, skip, frame, ready(g) { game = g; if (dead >= TRACKS.length) give(); }, get track() { return now_; }, get level() { return { cut: Math.exp(cut), loud, quiet, state: ctx?.state, at: now_?.el.currentTime }; }, get ctx() { return ctx; } };
 })();

@@ -84,10 +84,10 @@
     g.fillStyle = kind === 'finish' ? '#14233f' : '#fff'; g.font = '800 100px Hush, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.save(); g.translate(512, 70); g.transform(1, 0, -.17, 1, 0, 0); g.fillText(text, 0, 0); g.restore();
     return c;
   }
-  async function raise(name) { // what a run needs, in place of what another needed
+  async function raise(name, preview = false) { // what a run needs, in place of what another needed
     if (name === 'own') { const k = `own ${RUNS.own.to}`; for (const [n, g] of made) if (n.startsWith('own ') && n !== k) { for (const m of g) { m.removeFromParent(); m.geometry.dispose(); } made.delete(n); } name = k; }
     if (!game || up === name) return;
-    up = name; for (const [n, g] of made) for (const m of g) m.visible = n === name;
+    if (!preview) { up = name; for (const [n, g] of made) for (const m of g) m.visible = n === name; }
     if (!name || made.has(name)) return;
     const mine = building = (async () => {
       const run = RUNS[name.split(' ')[0]], Mesh = Object.getPrototypeOf(game.rider.group.children[0].children[0].constructor), Texture = Object.getPrototypeOf(game.rider.group.children[0].children[0].skeleton.boneTexture.constructor), meshes = [], stand = gates(run);
@@ -101,5 +101,8 @@
     })().catch((e) => { console.warn('course', e); made.set(name, []); });
     return mine;
   }
-  Snow.course = { line, along, RUNS, START, find, spot, grid, own, raise, ready(g, shader) { game = g; Shader = shader; }, get up() { return up; }, get built() { return made.has(up); }, get building() { return building; } };
+  async function preload() {
+    for (const name of Object.keys(RUNS)) await raise(name, true);
+  }
+  Snow.course = { preload, line, along, RUNS, START, find, spot, grid, own, raise, ready(g, shader) { game = g; Shader = shader; }, get up() { return up; }, get built() { return made.has(up); }, get building() { return building; } };
 })();

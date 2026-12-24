@@ -15,15 +15,54 @@
     const b = game?.body; if (/^(asking|loading|find|meet)$/.test(chair.me.state)) return true; return b?.state === 'camera' || (game?.play.mode === 'body' && b.ready && !(b.state === 'on' || (b.state === 'meet' && b.met > 3.2)));
   };
   async function steer(how) {
-    const now = motion.state().how; if (how === now) return; if (how !== 'keys' && !motion.state().works) return office.show('motion');
-    if (now === 'sit') chair.stop(); if (how === 'keys') { if (game?.play.mode === 'body') game.parts.ui.keysBtn.onclick(); return Snow.ui.refresh(); }
+    const now = motion.state().how; if (how === now && !(how === 'keys' && game?.play.mode === 'body')) return; if (how !== 'keys' && !motion.state().works) return office.show('motion');
+    if (now === 'sit') chair.stop(); if (how === 'keys') { if (game?.play.mode === 'body' || game?.body.state === 'camera') game.parts.ui.keysBtn.onclick(); return Snow.ui.refresh(); }
     if (how === 'sit') return chair.start(); if (!game) return tell('As soon as the mountain is here.');
-    await game.parts.ui.bodyBtn.onclick(); if (game.play.mode !== 'body') { motion.look(); tell(document.querySelector('.hf .note')?.textContent.replace(/\s+/g, ' ') || 'The camera won’t open.', 6000); } Snow.ui.refresh();
+    await game.parts.ui.bodyBtn.onclick(); if (game.play.mode !== 'body' && chair.me.state === 'off' && game.body.why) { motion.look(); tell(document.querySelector('.hf .note')?.textContent.replace(/\s+/g, ' ') || 'The camera won’t open.', 6000); } Snow.ui.refresh();
   }
 
   // ---- how far the mountain has come: the game leaves a mark at every step ----
-  const STEPS = { script: .06, files: .16, shaders: .28, title: .5, seen: .65, 'ground and snow': .94, ride: 1 };
-  function come() { const part = Math.max(.03, ...Object.keys(STEPS).filter((k) => performance.getEntriesByName(k, 'mark').length).map((k) => STEPS[k])), bar = $('home').querySelector('.load'); bar.querySelector('i').style.setProperty('--part', part); bar.setAttribute('aria-valuenow', Math.round(part * 100)); if (part < 1) return setTimeout(come, 400); show(bar, false); }
+  const loading = $('loading'), bar = loading.querySelector('.progress');
+  const STEPS = new Map([
+    ['script', [24, 'Starting the graphics engine']], ['heights', [27, 'Mapping the slopes']],
+    ['rider', [30, 'Preparing the rider']], ['files', [32, 'Building the mountain']],
+    ['on the card', [40, 'Preparing lighting and shadows']], ['shaders', [48, 'Drawing the summit']],
+    ['title', [52, 'Preparing the snow']], ['ground and snow', [60, 'Building the slopes']],
+    ['people', [68, 'Preparing the crowds']], ['flags', [74, 'Planting the forest']],
+    ['near things', [78, 'Setting up the lifts']], ['people and lifts', [81, 'Shaping the cliffs']],
+    ['rocks ready', [84, 'Finishing the lighting']], ['lights ready', [86, 'Preparing the scenery']],
+    ['scene ready', [88, 'Building the village']], ['village', [90, 'Finishing the scenery']],
+  ]);
+  let observer, percent = 0;
+  function progress(part, label) {
+    if (!Snow.loading || part < percent) return; // some steps run alongside each other
+    percent = Math.round(part);
+    page.text(bar.querySelector('span'), label); page.text(bar.querySelector('b'), percent + '%');
+    bar.style.setProperty('--part', percent / 100); bar.setAttribute('aria-valuenow', percent);
+    bar.setAttribute('aria-valuetext', label + ', ' + percent + '%');
+  }
+  function failed(e) {
+    observer?.disconnect(); console.error('Loading Snowbody', e);
+    const message = bar.querySelector('span'), retry = loading.querySelector('button');
+    bar.removeAttribute('role'); message.setAttribute('role', 'alert');
+    page.text(message, 'Snowbody couldn’t finish loading. Try again or open a fresh download.');
+    show(bar.querySelector('i'), false); show(bar.querySelector('b'), false);
+    show(retry, true); retry.onclick = () => location.reload();
+  }
+  function loaded() {
+    observer?.disconnect(); progress(100, 'Ready');
+    const still = document.getElementById('first');
+    if (still) { still.classList.add('clear'); setTimeout(() => still.remove(), 800); }
+    Snow.loading = false; show(loading, false); show($('sense'), true); frame();
+  }
+  if (Snow.loading) {
+    loading.prepend($('home').querySelector('.logo').cloneNode());
+    show(loading, true); show($('sense'), false); document.body.classList.add('home');
+    observer = new PerformanceObserver((list) => {
+      for (const { name } of list.getEntries()) if (STEPS.has(name)) progress(...STEPS.get(name));
+    });
+    observer.observe({ entryTypes: ['mark'] });
+  }
 
   // ---- leaving, and coming back ----
   function leave() { if (!waits.has('menu')) return; if (!game) { early = true; document.getElementById('first')?.classList.add('pressed'); } else if (!game.play.mode) game.parts.ui.keysBtn.onclick(); waits.delete('menu'); frame(); }
@@ -43,6 +82,7 @@
   }
   function point(i, focus) { const all = [...$('home').querySelectorAll('.item')]; at = (i + all.length) % all.length; all.forEach((b, k) => b.classList.toggle('now', k === at)); if (focus) all[at].focus({ preventScroll: true }); }
   function frame() {
+    if (Snow.loading) return;
     const here = waits.has('menu'), open = !$('panel').hidden; if (here) Snow.close = meeting() && !open; else if (game?.play.mode === 'body') Snow.close = false; // while they get to know each other the camera stands close behind the rider: who leans to the left sees them lean to the left
     const yes = here && !open && $('end').hidden && !meeting(), small = yes || (here && open); if (small !== tidy) document.body.classList.toggle('home', tidy = small); show($('open'), !here && !open); // and whatever the game shows of the camera keeps to its corner
     if (yes !== on) { on = yes; show($('home'), on); if (on) { drawn = ''; draw(); point(at, root.activeElement === null); } } else if (on) draw();
@@ -58,6 +98,6 @@
     if (!ours || step) e.stopImmediatePropagation();
   }, true);
   for (const t of ['click', 'pointerdown', 'pointerup', 'touchstart', 'touchend']) addEventListener(t, (e) => { if (waits.has('menu') && e.target?.id === 'view') e.stopImmediatePropagation(); }, true);
-  Snow.home = { leave, back, steer, frame, acts, get on() { return on; }, ready(g) { game = g; if (early && !g.play.mode) g.parts.ui.keysBtn.onclick(); } };
-  frame(); come();
+  Snow.home = { leave, back, steer, frame, acts, progress, failed, loaded, get on() { return on; }, ready(g) { game = g; if (early && !g.play.mode) g.parts.ui.keysBtn.onclick(); } };
+  frame();
 })();

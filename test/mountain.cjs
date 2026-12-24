@@ -10,7 +10,8 @@ exports.open = async (b, { size = [240, 135], name = '', lookup = null, until = 
   if (lookup) await p.addInitScript((l) => { let s; Object.defineProperty(window, 'Snow', { configurable: true, get: () => s, set: (v) => { s = v; s.lookup = l; } }); }, lookup);
   await p.goto(exports.url);
   if (blind) { await p.waitForFunction(() => window.Snow?.game, null, { timeout: 100000, polling: 200 }); await p.evaluate(() => { const f = Snow.game.parts.frame, draw = f.draw; f.draw = (...a) => { if (window.seeing) draw.apply(f, a); }; }); } // where only what happens matters, nothing is drawn: many times faster
-  await p.waitForFunction((u) => window.Snow?.game && performance.getEntriesByName(u).length, until, { timeout: 100000, polling: 400 });
+  // Software rendering now warms the whole mountain before the first ride.
+  await p.waitForFunction((u) => window.Snow?.game && performance.getEntriesByName(u).length, until, { timeout: 240000, polling: 400 });
   return p;
 };
 exports.look = async (p, file, size = [800, 450]) => { if (!process.env.SHOTS) return; const was = p.viewportSize(); await p.setViewportSize({ width: size[0], height: size[1] }); await p.evaluate(() => new Promise((ok) => { window.seeing = true; let n = 0; const f = () => (++n > 2 ? ok() : requestAnimationFrame(f)); f(); })); await p.screenshot({ path: `${process.env.SHOTS}/${file}.png` }); await p.setViewportSize(was); await p.evaluate(() => { window.seeing = false; }); }; // bigger, for people to look at

@@ -4,7 +4,9 @@
 
 A 3D snowboarding game in **one file**. Download `snowbody.html`, open it, ride. Nothing to install.
 
-**Newest version: 5**, from 24 December 2026. The game says at the bottom left of its first screen which one you have.
+**Newest version: 7**, from 24 December 2026. The game says at the bottom left of its first screen which one you have.
+
+When you open the file, a progress bar shows what Snowbody is preparing. It unpacks the bundled files and builds the mountain, courses and riders before the menu appears. This takes longer on slower graphics cards. You can ride again or return to the menu without repeating the load. The camera stays off until you choose a body control.
 
 **To get it:** open [`snowbody.html`](snowbody.html) here on GitHub and press the download arrow at the top right of the file (*Download raw file*, about 100 MB). Then double-click it. Chrome or Edge work best. Your friends need the same file.
 
@@ -12,6 +14,8 @@ A 3D snowboarding game in **one file**. Download `snowbody.html`, open it, ride.
 
 | Version | What was new |
 |---|---|
+| 7 | Load game assets before the first ride, with a progress bar |
+| 6 | Seated steering follows the shoulders, the camera preview stays in sync, and tracking does less work during races |
 | 5 | The version number, the update button, and a room shows who has an older file. Whoever played before gets a street outfit, too |
 | 4 | Street outfits, caps and shades |
 | 3 | The main menu, the logo, motion sensing in the corner |
@@ -92,7 +96,7 @@ With a webcam your body is the controller. The corner at the top right always sa
 
 Choose how on the first screen, under *Steer with*, or with a click on the corner:
 
-- **Body, sitting**: your face and shoulders are enough. Lean to turn, duck to go faster, duck and come up to jump, both hands up to stop.
+- **Body, sitting** works with your face and both shoulders in view. Sit upright and look ahead for two seconds while the game learns your centre. Lean left or right to turn. Duck to tuck, then sit up quickly to jump or slowly to keep riding. Raise both hands above your shoulders to stop. If you move your chair, choose **Scan again** in the Motion menu.
 - **Body, standing**: stand sideways as on a board, lean over your toes and heels, bend your knees, both hands up to stop. The rider copies your whole body.
 
 The picture is only looked at inside the page. No video is ever sent or kept.
@@ -117,6 +121,7 @@ Raise the number in `src/version.json` with every new `snowbody.html` you push. 
 
 | | |
 |---|---|
+| `src/boot.js` | Unpacks the game, prepares the motion model and coordinates startup |
 | `src/rooms.js`, `src/rules.js` | Rooms, codes, connections; the rules, and who leads |
 | `src/people.js`, `src/wardrobe.js` | The people, and choosing one |
 | `src/street.js` | The street clothes, caps and shades. They are made while the game runs, so they hardly take any room in the file |
@@ -125,14 +130,16 @@ Raise the number in `src/version.json` with every new `snowbody.html` you push. 
 | `src/real.js`, `src/weather.js` | Realistic riding and its school, snowfall |
 | `src/home.js`, `src/stage.js` | The first screen, and its camera |
 | `src/motion.js`, `src/check.js` | What the corner says about motion sensing; what this computer can do |
-| `src/chair.js`, `src/mirror.js`, `src/goggles.js` | Riding by camera |
+| `src/chair.js`, `src/seated.js`, `src/mirror.js`, `src/goggles.js` | Riding by camera |
 | `src/office.js`, `src/settings.js` | The menu; graphics, keys, views, sound |
 | `src/panel.js`, `src/panel.css` | What lies over the picture while riding |
 | `src/news.js`, `src/version.json` | Which version this is, and getting a newer one |
 | `tools/people/make.py`, `tools/logo/make.py` | Make the people and the logo with Blender |
 | `src/music.js` | The music |
 
-Tests, with Playwright and the `peer` package installed: `node test/menu.cjs`, and the others in `test/`.
+To check the seated controls and camera loop without a webcam, run `node test/seated.cjs` and `node test/camera.cjs`. To test the actual pose model, set `FILM` to a Chromium-compatible MJPEG file of a person sitting still, then leaning in both directions, and run `node test/chair.cjs`.
+
+With Playwright installed, run `node test/preload.cjs` after a build to check the loading screen, the first ride and the return to the menu. The menu and multiplayer tests also use the `peer` package.
 
 ## Whose work this is
 
