@@ -31,7 +31,7 @@
 
   // ---- head and shoulders, in the clothes they'll ride in ----
   function bust(g, p, X, Y, k, o) {
-    const at = (i) => [X(p[i]), Y(p[i])], sh = [at(11), at(12)], w = Math.max(60, Math.hypot(sh[0][0] - sh[1][0], sh[0][1] - sh[1][1])), nose = at(0), ears = [(X(p[7]) + X(p[8])) / 2, (Y(p[7]) + Y(p[8])) / 2], tilt = Math.atan2(Y(p[7]) - Y(p[8]), X(p[7]) - X(p[8])) , neck = [(sh[0][0] + sh[1][0]) / 2, (sh[0][1] + sh[1][1]) / 2];
+    const at = (i) => [X(p[i]), Y(p[i])], sh = [at(11), at(12)], w = Math.max(60, Math.hypot(sh[0][0] - sh[1][0], sh[0][1] - sh[1][1])), nose = at(0), ears = [(X(p[7]) + X(p[8])) / 2, (Y(p[7]) + Y(p[8])) / 2], tilt = Math.atan2(Y(p[8]) - Y(p[7]), X(p[8]) - X(p[7])), neck = [(sh[0][0] + sh[1][0]) / 2, (sh[0][1] + sh[1][1]) / 2];
     const sure = (i) => (p[i][3] ?? 1) > .5 && p[i][1] < 1.04 && p[i][0] > -.04 && p[i][0] < 1.04, limb = (a, b, r1, r2) => { const n = Math.atan2(b[1] - a[1], b[0] - a[0]), q = new Path2D(); q.arc(a[0], a[1], r1, n + Math.PI / 2, n - Math.PI / 2); q.arc(b[0], b[1], r2, n - Math.PI / 2, n + Math.PI / 2); q.closePath(); return q; };
     const parts = [], add = (path, fill) => parts.push([path, fill]);
     add(limb([neck[0], neck[1] + w * .12], [neck[0], neck[1] + w * 1.5], w * .42, w * .4), o.colour); add(limb(sh[0], sh[1], w * .19, w * .19), o.colour);
@@ -45,15 +45,17 @@
     g.lineJoin = 'round'; for (const late of [undefined, 1]) { g.strokeStyle = o.edge; g.lineWidth = w * .1; for (const [q, , l] of parts) if (l === late) g.stroke(q); for (const [q, f, l] of parts) if (l === late) { g.fillStyle = f; g.fill(q); } } // hands come before the chest
   }
 
-  function draw(g, o) { // o: video, points, scan (0..1), beam, seen, big, steer, up, duck, colour, t
+  function draw(g, o) { // o: picture, points, scan (0..1), beam, seen, big, steer, up, duck, colour, t
     const c = g.canvas, k = o.big ? 1 : .5; if (c.width !== W * k) { c.width = W * k; c.height = H * k; }
     g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, W, H);
     if (!tint) { tint = g.createLinearGradient(0, 0, W * .25, H); tint.addColorStop(0, '#ffb45a'); tint.addColorStop(.45, '#e0627a'); tint.addColorStop(1, '#3a54b8'); warm = g.createLinearGradient(0, 0, 0, H); warm.addColorStop(0, '#ffe7cf'); warm.addColorStop(.5, '#c79ab8'); warm.addColorStop(1, '#6d7fc0'); }
-    const v = o.video, a = v?.videoWidth ? v.videoWidth / v.videoHeight : 4 / 3, S = Math.max(H, W / a * .86), X = (p) => W / 2 + (.5 - p[0]) * a * S, Y = (p) => H / 2 + (p[1] - .5) * S; // as in a mirror
+    const v = o.picture, a = v ? (v.displayWidth || v.width) / (v.displayHeight || v.height) : 4 / 3, S = Math.max(H, W / a * .86), X = (p) => W / 2 + (.5 - p[0]) * a * S, Y = (p) => H / 2 + (p[1] - .5) * S; // as in a mirror
     g.save(); g.clip(glass); g.fillStyle = '#2b3a63'; g.fillRect(0, 0, W, H);
-    if (v?.videoWidth) {
+    if (v) {
       g.save(); g.translate(W, 0); g.scale(-1, 1); g.drawImage(v, W / 2 - a * S / 2, H / 2 - S / 2, a * S, S); g.restore();
-      g.globalCompositeOperation = 'color'; g.fillStyle = tint; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'multiply'; g.fillStyle = warm; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over';
+      if (o.big) {
+        g.globalCompositeOperation = 'color'; g.fillStyle = tint; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'multiply'; g.fillStyle = warm; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over';
+      }
     }
     if (o.points && o.seen) bust(g, o.points, X, Y, k, { colour: o.colour, edge: o.up ? '#ffb3a0' : o.duck ? '#ffe38a' : '#fff' });
     else { g.globalAlpha = .34 + .12 * Math.sin(o.t * 3); g.fillStyle = '#fff'; g.beginPath(); g.arc(W / 2, H * .4, 74, 0, 7); g.fill(); g.beginPath(); g.ellipse(W / 2, H * .98, 190, 190, 0, Math.PI, 0); g.fill(); g.globalAlpha = 1; } // here is where a head should be

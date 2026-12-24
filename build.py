@@ -7,7 +7,7 @@ import base64, gzip, hashlib, json, pathlib, re, secrets, sys
 ROOT = pathlib.Path(__file__).resolve().parent
 ASSETS, SRC = ROOT / 'assets', ROOT / 'src'
 TYPES = {'.wasm': 'application/wasm', '.webp': 'image/webp', '.js': 'text/javascript', '.woff2': 'font/woff2', '.opus': 'audio/ogg', '.bin': 'application/octet-stream'}
-OURS = ['boot.js', 'vendor/peerjs.min.js', 'rooms.js', 'rules.js', 'street.js', 'people.js', 'riders.js', 'course.js', 'rivals.js', 'music.js', 'play.js', 'weather.js', 'real.js', 'crash.js', 'mirror.js', 'chair.js', 'motion.js', 'goggles.js', 'stage.js', 'settings.js', 'check.js', 'news.js', 'panel.js', 'office.js', 'wardrobe.js', 'home.js']  # in this order
+OURS = ['boot.js', 'vendor/peerjs.min.js', 'rooms.js', 'rules.js', 'street.js', 'people.js', 'riders.js', 'course.js', 'rivals.js', 'music.js', 'play.js', 'weather.js', 'real.js', 'crash.js', 'mirror.js', 'seated.js', 'chair.js', 'motion.js', 'goggles.js', 'stage.js', 'settings.js', 'check.js', 'news.js', 'panel.js', 'office.js', 'wardrobe.js', 'home.js']  # in this order
 
 
 if '--leader' in sys.argv:  # only a slow one-way hash of it goes into the file: who reads that still doesn't know the code
@@ -108,7 +108,22 @@ game = swap(game, 'await Ve,await Q.more(await ge(),Pe);', 'await Ve;')
 # What it looks for outside the page
 game = swap(game, 'jost.woff2', data('jost.woff2'))
 game = swap(game, 'Pe.src="pose-worker.js"', 'Pe.src=window.Snow.bodyReader')
-files['pose-worker.js'] = swap(files['pose-worker.js'].decode(), 'new URL("pose-model.wasm",location.href)', '"pose-model.wasm"').encode()
+reader = swap(files['pose-worker.js'].decode(), 'new URL("pose-model.wasm",location.href)', '"pose-model.wasm"')
+# Sitting needs the full picture, including outstretched arms. Skip the standing reader's centre mask
+# and its extra passes looking for a smaller person with visible feet. A newly raised wrist should
+# become visible in a couple of pictures, even on a computer that only manages 10 pictures a second.
+reader = swap(reader, 'f=FA(s,t.t-performance.timeOrigin)', 'f=FA(s,t.t-performance.timeOrigin,t.seated)')
+reader = swap(reader, 'function FA(t,e){', 'function FA(t,e,seated=false){t.seated=seated;')
+reader = swap(reader, 'nj(t);let f=_A(t,e);if(f&&o){', 'if(!seated)nj(t);let f=_A(t,e);if(!seated&&f&&o){')
+reader = swap(reader, 'N[p]+.1*(F-N[p])', 'N[p]+(a.seated ? .45 : .1)*(F-N[p])')
+files['pose-worker.js'] = reader.encode()
+# The original B shortcut and a late standing permission response must not leave two readers running.
+game = swap(game, 'd.code==="KeyB"&&l()', 'd.code==="KeyB"&&!d.repeat&&window.Snow.home.steer("stand")')
+game = swap(game, 'function h(){a.mode!=="keys"', 'let $request=0;function h(){$request++;a.mode!=="keys"')
+game = swap(game, 'let d=a.mode;t.start()', 'let d=a.mode,$mine=$request;t.start()')
+game = swap(game, 'await e.start(),a.mode!==d?e.stop()', 'await e.start(),$mine!==$request||a.mode!==d||window.Snow.chair.me.state!=="off"?e.stop()')
+# Load the standing model on demand. It otherwise starts a second copy while seated or using keys.
+game = swap(game, '!o&&!it.hand&&L.load().then(()=>Ln.mark("body reader")).catch(tt=>console.warn(tt)),', '')
 # Where it calls us (src/panel.js, at the end)
 game = swap(game, 'z=!0,V.title.held||=!o,', 'window.Snow?.ready?.(ne,kn),z=!0,V.title.held||=!o,')
 game = swap(game, 'function Ie(we=0){Q.update(', 'function Ie(we=0){window.Snow?.frame?.();Q.update(')
@@ -144,8 +159,11 @@ game = swap(game, 'ty=am?"0":Gc.get("q"),', 'ty=am?"0":Gc.get("q")??window.Snow?
 game = swap(game, 'next:zQ,waits:"",', 'next:zQ,waits:"",give(n){it.pinned=!1;r0(n===null?Math.min(si,Dd):o3(n),"asked");it.pinned=n!==null},')
 game = swap(game, 'devicePixelRatio||1,1.5)**2', 'devicePixelRatio||1,2)**2')
 game = swap(game, 'setPixelRatio(Math.min(devicePixelRatio,1.5,Math.sqrt(23e5/', 'setPixelRatio(Math.min(devicePixelRatio,2,Math.sqrt(Math.max(23e5,it.most)/')
-# The scan bends the rider's pose before it is worked out; and while they are meeting each other the camera comes close
-game = swap(game, 'o.hands.ease(Qe),o.solve(l,Qe)', 'o.hands.ease(Qe),window.Snow?.pose?.(l,Qe,Tt,o),o.solve(l,Qe)')
+# Give background loading the same short time slices during a scan as during the ride.
+game = swap(game, 'Na.few=V.state!=="title"', 'Na.few=V.state!=="title"||L.ready||window.Snow.chair.me.state!=="off"')
+game = swap(game, 'L.ready?L.ms:0,ue)', 'L.ready?L.ms:window.Snow?.chair?.me.lag||0,ue)')
+# Only the player's rig advances the camera filters. J8(n,1) is a computer rider.
+game = swap(game, 'o.hands.ease(Qe),o.solve(l,Qe)', 'o.hands.ease(Qe),!$q&&window.Snow?.pose?.(l,Qe,Tt,o),o.solve(l,Qe)')
 game = swap(game, 'V.met=de==="body"&&L.ready&&!V.hold&&!cr', 'V.met=(de==="body"&&L.ready&&!V.hold||!!window.Snow?.close)&&!cr')
 game = swap(game, 'me&&me.update(de,V,q),Y.events.length=0}', 'me&&me.update(de,V,q),window.Snow?.step?.(we,Fe),Y.events.length=0}')
 # The same change in the game and in its lists of shaders to build early, so that the two still match

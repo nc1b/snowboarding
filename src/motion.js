@@ -3,7 +3,7 @@
 (() => {
   const Snow = window.Snow ??= {}, ui = () => Snow.ui, { chair } = Snow, LAST = 'snow.motion';
   const kept = () => { try { return +localStorage.getItem(LAST) || 0; } catch { return 0; } }, keep = (n) => { try { localStorage.setItem(LAST, n); } catch { /* a page opened from disk may have no storage */ } };
-  let game = null, cameras = null, allowed = 'unknown', label = '', before = kept(), read = 0, since = 0, rate = 0, steady = 0, now_ = '';
+  let game = null, source = null, cameras = null, allowed = 'unknown', label = '', before = kept(), read = 0, since = 0, rate = 0, steady = 0, now_ = '';
 
   async function look() { // cameras: how many there are; null: not known yet; -1: this browser lets no page have one
     const m = navigator.mediaDevices; if (!m?.getUserMedia) { cameras = -1; return changed(); }
@@ -36,10 +36,13 @@
     if (b?.state === 'camera') return 'asking'; if (standing()) return b.state === 'loading' ? 'starting' : b.state === 'look' ? (b.seen ? 'scanning' : 'finding') : !b.seen || (b.state === 'on' && b.lost) ? 'lost' : 'on';
     if (cameras === -1) return 'cannot'; if (c.broken || b?.why === 'model') return 'broken'; if (cameras === 0) return 'none'; if (allowed === 'denied') return 'blocked'; return cameras === null ? 'unknown' : 'ready';
   }
-  function state() { const k = key(), [tone, chip, head, more] = SAYS[k]; return { key: k, tone, chip, head, more: more(), how: standing() ? 'stand' : chair.me.state !== 'off' ? 'sit' : 'keys', works: /^(on|lost|asking|starting|finding|scanning|ready|unknown)$/.test(k) }; }
+  function state() { const k = key(), [tone, chip, head, more] = SAYS[k]; return { key: k, tone, chip, head, more: more(), how: chair.me.state !== 'off' ? 'sit' : standing() || game?.body.state === 'camera' ? 'stand' : 'keys', works: /^(on|lost|asking|starting|finding|scanning|ready|unknown)$/.test(k) }; }
 
   function frame(now) { // how often a second a new picture of us has been read
-    const n = standing() ? game.body.frames : chair.me.count; if (now - since > 1000) { rate = n >= read ? Math.round((n - read) * 1000 / (now - since)) : 0; read = n; since = now; steady = rate && key() === 'on' ? steady + 1 : 0; if (steady === 4) { before = rate; keep(rate); if (!label) look(); } }
+    const current = standing() ? game.body : chair.me.state !== 'off' ? chair.me : null;
+    const n = current === chair.me ? chair.me.count : current?.frames ?? 0;
+    if (source !== current) { source = current; read = n; since = now; rate = steady = 0; }
+    if (now - since > 1000) { rate = n >= read ? Math.round((n - read) * 1000 / (now - since)) : 0; read = n; since = now; steady = rate && key() === 'on' ? steady + 1 : 0; if (steady === 4) { before = rate; keep(rate); if (!label) look(); } }
     const k = key(); if (k !== now_) { now_ = k; changed(); }
   }
   function checks() { // [good, warn, off or idle, what, how it is]

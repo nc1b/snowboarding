@@ -85,18 +85,26 @@
   function round() { show($('end'), false); if (!$('panel').hidden) open(false); draw(); side(); }
 
   // ---- the scan. For those who sit, goggles of our own; for those who stand, our beam over the game's ----
+  let preview = null, drawn = -1, status = '', seen = false, lastBeam = 0;
   function scan(now) {
     const { me: d } = chair, on = d.state !== 'off', box = $('scan'); show(box, on && $('panel').hidden); const t = now / 1000;
     if (on) {
       const small = d.state === 'on', s = Math.ceil(chair.left / 1000);
-      const [head, below] = { asking: ['Allow the camera', 'It is only looked at in this page. No video is ever sent.'], loading: ['One moment', 'Waking the scanner'], find: d.seen ? ['Scanning you', 'Sit still and look at the screen'] : ['Where are you?', 'Show me your face and shoulders'], meet: ['That’s you!', `Move: your rider does what you do. ${play.waits.has('menu') ? `Back to the menu in ${s}` : `Riding in ${s}`}`], on: ['', ''] }[d.state];
+      const [head, below] = { asking: ['Allow the camera', 'It is only looked at in this page. No video is ever sent.'], loading: ['One moment', 'Waking the scanner'], find: d.seen ? ['Scanning you', 'Sit upright and look straight ahead for two seconds'] : ['Where are you?', 'Show me your face and shoulders'], meet: ['That’s you!', `Move: your rider does what you do. ${play.waits.has('menu') ? `Back to the menu in ${s}` : `Riding in ${s}`}`], on: ['', ''] }[d.state];
       text(box.querySelector('h2'), head); const p = box.querySelector('p'); text(p, small && !d.seen ? 'I can’t see you' : below); p.classList.toggle('lost', small && !d.seen); box.classList.toggle('small', small);
       html(box.querySelector('.row'), d.state === 'meet' ? `<button class="go lean" data-do="ride">${play.waits.has('menu') ? 'Looks good' : 'Ride now'}</button>` : small ? '<button class="text" data-do="centre">Scan again</button><button class="text" data-do="chair">Turn off</button>' : '<button class="go quiet lean" data-do="chair">Use the keys instead</button>');
-      if (!box.hidden) goggles.draw(box.querySelector('canvas').getContext('2d'), { video: d.video, points: d.points, seen: d.seen, scan: d.state === 'meet' ? 0 : d.scan, beam: d.state === 'find', big: !small, steer: d.steer, up: d.up, duck: d.duck, colour: css(me.colour), t });
     }
-    const page = on ? $('panel').querySelector('.glass canvas') : null; if (page) goggles.draw(page.getContext('2d'), { video: d.video, points: d.points, seen: d.seen, scan: d.scan, beam: d.state === 'find', big: false, steer: d.steer, up: d.up, duck: d.duck, colour: css(me.colour), t });
+    const canvas = !on ? null : box.hidden ? $('panel').querySelector('.glass canvas') : box.querySelector('canvas');
+    if (preview && preview !== canvas) preview.width = preview.width; // release the image when hidden
+    const changed = status !== d.state || seen !== d.seen || drawn !== d.count || preview !== canvas;
+    if (canvas && (changed || (!d.picture && now - lastBeam > 80))) {
+      goggles.draw(canvas.getContext('2d'), { picture: d.picture, points: d.points, seen: d.seen, scan: d.scan, beam: d.state === 'find', big: !box.hidden && d.state !== 'on', steer: d.steer, up: d.up, duck: d.duck, colour: css(me.colour), t });
+      drawn = d.count; seen = d.seen; status = d.state; lastBeam = now;
+    }
+    preview = canvas;
     const b = game?.body, ray = $('ray'), lens = game?.play.mode === 'body' && b.seen && /^(look|meet)$/.test(b.state) && $('panel').hidden ? document.querySelector('.hf .stage:not(.off) .lens') : null; show(ray, !!lens);
     if (lens) { // the game draws the picture and the figure with its own measures: from its goggles we only take where they are
+      if (now - lastBeam < 40) return; lastBeam = now;
       const r = lens.getBoundingClientRect(), g = ray.getContext('2d'); ray.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`; g.clearRect(0, 0, 800, 500); goggles.beam(g, null, null, null, t);
     }
   }
@@ -155,7 +163,7 @@
   Snow.steer = guard('steer', (f, how) => { if (!game) return; crash.before(); if (how === 'keys') chair.steer(f); real.steer(f, how); });
   Snow.step = guard('steps', (dt, f) => { chair.after(f); real.after(dt); play.step(dt, f); if (game) crash.step(dt); });
   Snow.pose = guard('mirror', (l, dt, ride, rig) => { const sits = /^(find|meet|on)$/.test(chair.me.state); if (sits || game?.play.mode === 'body') mirror.apply(l, dt, ride, rig, sits); });
-  Snow.ui = { tell, count, trick, split, finish, passed, splat, emoji, results, round, song: (n, by) => { Snow.page.song = [n, by]; tell(`Now playing: ${n} by ${by}`, 3500); draw(); }, refresh: () => { draw(); side(); Snow.home?.frame(); sense(performance.now()); if (!game) scan(performance.now()); } };
+  Snow.ui = { preview: () => scan(performance.now()), tell, count, trick, split, finish, passed, splat, emoji, results, round, song: (n, by) => { Snow.page.song = [n, by]; tell(`Now playing: ${n} by ${by}`, 3500); draw(); }, refresh: () => { draw(); side(); Snow.home?.frame(); sense(performance.now()); if (!game) scan(performance.now()); } };
   Snow.page = { root, $, show, text, html, esc, spaced, css, bib, jacket, kept, keep, pick, tell, side, song: null };
   document.body.append(host); sense(performance.now());
 })();

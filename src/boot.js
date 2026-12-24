@@ -11,7 +11,10 @@
     if (!blobs.has(name)) blobs.set(name, (async () => {
       let el = find(name);
       if (!el?.nextSibling) { await whole; el = find(name); } // the page may still be coming in, and this one with it
-      const b = await (await realFetch(`data:${el.dataset.type};base64,${el.textContent}`)).blob();
+      // Avoid a multi-megabyte data URL on the main thread when the camera starts.
+      const b = name === 'pose-model.wasm' && Uint8Array.fromBase64
+        ? new Blob([Uint8Array.fromBase64(el.textContent)], { type: el.dataset.type })
+        : await (await realFetch(`data:${el.dataset.type};base64,${el.textContent}`)).blob();
       el.remove(); // the text is no longer needed: ninety megabytes for the whole page
       return b;
     })());
@@ -34,8 +37,8 @@
             addEventListener('message',function first(e){if(e.data?.model){e.stopImmediatePropagation();removeEventListener('message',first);got(e.data.model)}})}` + code;
         }
         if (this.ended) return;
-        const at = URL.createObjectURL(new Blob([code], { type: 'text/javascript' })), w = this.worker = new RealWorker(at, options);
-        w.onmessage = (e) => { URL.revokeObjectURL(at); w.onmessage = (m) => this.onmessage?.(m); this.onmessage?.(e); };
+        const at = this.url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' })), w = this.worker = new RealWorker(at, options);
+        w.onmessage = (e) => { URL.revokeObjectURL(at); this.url = null; w.onmessage = (m) => this.onmessage?.(m); this.onmessage?.(e); };
         w.onerror = (e) => this.onerror?.(e);
         if (model) w.postMessage({ model }, [model]); // a page opened from disk may not share an address with its worker, but it may hand over the bytes
         for (const m of this.waiting) w.postMessage(...m);
@@ -43,7 +46,7 @@
       })().catch((e) => this.onerror?.(new ErrorEvent('error', { message: String(e), cancelable: true })));
     }
     postMessage(...m) { if (this.worker) this.worker.postMessage(...m); else if (!this.ended) this.waiting.push(m); }
-    terminate() { this.ended = true; this.worker?.terminate(); }
+    terminate() { this.ended = true; this.worker?.terminate(); if (this.url) URL.revokeObjectURL(this.url); }
   };
 
   Snow.game_ = async () => { // the packed files are gzip inside a WebAssembly file's custom section

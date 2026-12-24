@@ -15,10 +15,10 @@
     const b = game?.body; if (/^(asking|loading|find|meet)$/.test(chair.me.state)) return true; return b?.state === 'camera' || (game?.play.mode === 'body' && b.ready && !(b.state === 'on' || (b.state === 'meet' && b.met > 3.2)));
   };
   async function steer(how) {
-    const now = motion.state().how; if (how === now) return; if (how !== 'keys' && !motion.state().works) return office.show('motion');
-    if (now === 'sit') chair.stop(); if (how === 'keys') { if (game?.play.mode === 'body') game.parts.ui.keysBtn.onclick(); return Snow.ui.refresh(); }
+    const now = motion.state().how; if (how === now && !(how === 'keys' && game?.play.mode === 'body')) return; if (how !== 'keys' && !motion.state().works) return office.show('motion');
+    if (now === 'sit') chair.stop(); if (how === 'keys') { if (game?.play.mode === 'body' || game?.body.state === 'camera') game.parts.ui.keysBtn.onclick(); return Snow.ui.refresh(); }
     if (how === 'sit') return chair.start(); if (!game) return tell('As soon as the mountain is here.');
-    await game.parts.ui.bodyBtn.onclick(); if (game.play.mode !== 'body') { motion.look(); tell(document.querySelector('.hf .note')?.textContent.replace(/\s+/g, ' ') || 'The camera won’t open.', 6000); } Snow.ui.refresh();
+    await game.parts.ui.bodyBtn.onclick(); if (game.play.mode !== 'body' && chair.me.state === 'off' && game.body.why) { motion.look(); tell(document.querySelector('.hf .note')?.textContent.replace(/\s+/g, ' ') || 'The camera won’t open.', 6000); } Snow.ui.refresh();
   }
 
   // ---- how far the mountain has come: the game leaves a mark at every step ----
