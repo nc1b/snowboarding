@@ -6,6 +6,7 @@ exports.open = async (b, { size = [240, 135], name = '', lookup = null, until = 
   const p = await (await b.newContext({ viewport: { width: size[0], height: size[1] } })).newPage(); p.errs = [];
   p.on('pageerror', (e) => { p.errs.push(String(e)); console.log(`${name} PAGE ERROR ${String(e.stack).slice(0, 500)}`); });
   p.on('console', (m) => { if (/^(warning|error)$/.test(m.type()) && !/GL Driver/.test(m.text())) { p.errs.push(m.text()); console.log(`${name} ${m.type()} ${m.text().slice(0, 300)}`); } });
+  await p.route('https://raw.githubusercontent.com/**', (r) => r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: '{"version": 0}' })); // the same with and without a network: nothing newer
   if (lookup) await p.addInitScript((l) => { let s; Object.defineProperty(window, 'Snow', { configurable: true, get: () => s, set: (v) => { s = v; s.lookup = l; } }); }, lookup);
   await p.goto(exports.url);
   if (blind) { await p.waitForFunction(() => window.Snow?.game, null, { timeout: 100000, polling: 200 }); await p.evaluate(() => { const f = Snow.game.parts.frame, draw = f.draw; f.draw = (...a) => { if (window.seeing) draw.apply(f, a); }; }); } // where only what happens matters, nothing is drawn: many times faster

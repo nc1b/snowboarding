@@ -4,7 +4,19 @@
 
 A 3D snowboarding game in **one file**. Download `snowbody.html`, open it, ride. Nothing to install.
 
-**To get it:** open [`snowbody.html`](snowbody.html) here on GitHub, press *Download raw file* (it is about 100 MB), then double-click it. Chrome or Edge work best. Your friends need the same file.
+**Newest version: 5**, from 24 December 2026. The game says at the bottom left of its first screen which one you have.
+
+**To get it:** open [`snowbody.html`](snowbody.html) here on GitHub and press the download arrow at the top right of the file (*Download raw file*, about 100 MB). Then double-click it. Chrome or Edge work best. Your friends need the same file.
+
+**If you had it before:** delete the old file first. Otherwise your browser calls the new one `snowbody (1).html`, and it's easy to open the old one by mistake. From version 5 on the game tells you when there is a newer one, and one click puts it into your downloads.
+
+| Version | What was new |
+|---|---|
+| 5 | The version number, the update button, and a room shows who has an older file. Whoever played before gets a street outfit, too |
+| 4 | Street outfits, caps and shades |
+| 3 | The main menu, the logo, motion sensing in the corner |
+| 2 | Real people, a leader who runs the room, lives and teams, settings |
+| 1 | Races with friends by a 6-digit code, realistic riding, snowfall, music |
 
 ## Race your friends
 
@@ -101,6 +113,8 @@ A room needs two things from the network: it has to reach PeerJS's free public s
 
 `python3 build.py` puts everything in `src/` and `assets/` into `snowbody.html`. It needs nothing but Python 3.
 
+Raise the number in `src/version.json` with every new `snowbody.html` you push. When it starts, the game reads that file here on GitHub to see whether there is a newer version. It sends nothing, and it doesn't need an answer.
+
 | | |
 |---|---|
 | `src/rooms.js`, `src/rules.js` | Rooms, codes, connections; the rules, and who leads |
@@ -114,6 +128,7 @@ A room needs two things from the network: it has to reach PeerJS's free public s
 | `src/chair.js`, `src/mirror.js`, `src/goggles.js` | Riding by camera |
 | `src/office.js`, `src/settings.js` | The menu; graphics, keys, views, sound |
 | `src/panel.js`, `src/panel.css` | What lies over the picture while riding |
+| `src/news.js`, `src/version.json` | Which version this is, and getting a newer one |
 | `tools/people/make.py`, `tools/logo/make.py` | Make the people and the logo with Blender |
 | `src/music.js` | The music |
 

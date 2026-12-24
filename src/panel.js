@@ -143,7 +143,8 @@
   }, true);
   addEventListener('keyup', (e) => { if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') play.boost.held = false; }, true); addEventListener('blur', () => { play.boost.held = false; });
   rooms.on('change', () => { draw(); side(); });
-  rooms.on('came', (r) => { if (rooms.role === 'host' || rooms.inside) tell(`${r.name} is here!`); });
+  rooms.on('came', (r) => { if (rooms.role !== 'host' && !rooms.inside) return; const f = Snow.news.file(r); tell(`${r.name} is here!${f === 'older' ? ' But with an older file: they should get the newest one from GitHub.' : f === 'newer' ? ' With a newer file than yours: get it from GitHub.' : ''}`, f ? 7000 : undefined); });
+  rooms.on('in', () => { if ([...rooms.riders.values()].some((r) => Snow.news.file(r) === 'newer')) setTimeout(() => tell(`Your file is older than your friends’. Get the newest one from ${Snow.news.PAGE}`, 8000), 600); });
   rooms.on('ended', (why) => tell(why, 7000));
 
   // ---- where the game calls us. Whatever goes wrong in here must not stop the ride ----

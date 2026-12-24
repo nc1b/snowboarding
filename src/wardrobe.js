@@ -1,7 +1,9 @@
 // Choosing one's rider: boy or girl, outfit, cap and shades, skin tone, hair. The rider stands there meanwhile and is seen from close by.
 (() => {
   const Snow = window.Snow ??= {}, { people, rooms, riders, page } = Snow, { me } = rooms, { SKINS, HAIR, TONES } = people, { COLOURS } = riders, { esc, css, jacket, keep, kept } = page;
-  try { me.look = people.clean(JSON.parse(kept('snow.look') ?? 'null') ?? people.chance()); } catch { me.look = people.chance(); } // the first time somebody of their own, not the same one for everybody
+  { // the first time somebody of their own, not the same one for everybody. And who played before there were outfits gets one, too: otherwise the new file would look like the old one
+    let was = null; try { was = JSON.parse(kept('snow.look') ?? 'null'); } catch { /* not ours */ } const some = { fit: 1 + Math.floor(Math.random() * (Snow.street.FITS.length - 1)) }; me.look = people.clean(was && typeof was === 'object' ? { ...some, ...was } : { ...people.chance(), ...some }); keep('snow.look', JSON.stringify(me.look));
+  }
   me.wears = people.pack(me.look); let on = false, since = 0, last = '';
   const dots = (what, list, now) => `<div class="dots${list.length > 7 ? ' many' : ''}">${list.map(([n, c], i) => `<button data-do="pick" data-of="${what}:${i}" style="--c:${c}" aria-label="${n}" title="${n}" aria-pressed="${i === now}"></button>`).join('')}</div>`;
   // The outfits, small; with somebody's number on them, if there is one

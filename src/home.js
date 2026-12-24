@@ -1,12 +1,13 @@
 // The first screen: the name, what there is to do, and what to steer with. The mountain waits behind it (play.waits) until something is chosen.
 (() => {
-  const Snow = window.Snow ??= {}, { page, play, chair, rooms, office, school, motion } = Snow, { root, $, show, html, esc, spaced, tell } = page, { waits } = play;
+  const Snow = window.Snow ??= {}, { page, play, chair, rooms, office, school, motion, news } = Snow, { root, $, show, html, esc, spaced, tell, keep, kept } = page, { waits } = play;
   let game = null, at = 0, on = false, tidy = false, early = false, drawn = '';
   waits.add('menu');
   const list = () => [
     rooms.inside && rooms.code ? ['friends', `Room ${spaced(rooms.code)}`, rooms.riders.size ? `${rooms.riders.size + 1} riders are here` : 'Waiting for your friends'] : ['friends', 'Race with friends', 'Up to 10 riders, one 6-digit code'],
-    ['alone', 'Race on your own', 'Against the computer, or your best run'], ['free', 'Free ride', 'The whole mountain, no clock'], ['learn', 'Learn to ride', 'Turning, stopping and jumping, step by step'], ['rider', 'Your rider', 'Boy or girl, skin tone, hair, jacket'], ['settings', 'Settings', 'Graphics, keys, sound, and what this computer can do'],
+    ['alone', 'Race on your own', 'Against the computer, or your best run'], ['free', 'Free ride', 'The whole mountain, no clock'], ['learn', 'Learn to ride', 'Turning, stopping and jumping, step by step'], ['rider', 'Your rider', 'Outfits, caps, shades, hair and skin'], ['settings', 'Settings', 'Graphics, keys, sound, and what this computer can do'],
   ];
+  const fresh = () => news.me.version > 0 && kept('snow.seen') !== String(news.me.version); // there is something new to put on, until one has looked
   const WAYS = { keys: 'Keys', sit: 'Body, sitting', stand: 'Body, standing' };
 
   // ---- what we steer with ----
@@ -29,15 +30,15 @@
   function back() { if (!game || play.round) return; school.end(); waits.add('menu'); game.flow.home(); Snow.stage.again(); office.open(false); }
   const acts = {
     friends: () => office.show('race', 'friends'), alone: () => office.show('race', 'alone'), free: () => { office.open(false); leave(); document.getElementById('view')?.focus(); }, learn: () => { school.start(); document.getElementById('view')?.focus(); },
-    rider: () => office.show('rider'), settings: () => office.show('settings'), sound: () => { game?.audio.turn(); drawn = ''; }, credits: () => document.querySelector('.hf .who')?.click(),
+    rider: () => { keep('snow.seen', String(news.me.version)); office.show('rider'); }, settings: () => office.show('settings'), sound: () => { game?.audio.turn(); drawn = ''; }, credits: () => document.querySelector('.hf .who')?.click(), update: () => { news.get(); draw(); }, version: () => open(`https://${news.PAGE}`, '_blank', 'noopener'),
   };
 
   // ---- the picture ----
   function draw() {
-    const how = motion.state().how, s = game?.audio.stage, items = list(), sign = JSON.stringify([items, how, s, motion.state().works]); if (sign === drawn) return; drawn = sign; const held = root.activeElement?.closest?.('#home') && root.activeElement.dataset.of;
-    html($('home').querySelector('nav'), items.map(([k, name, what], i) => `<button class="item lean${i === at ? ' now' : ''}${i > 3 ? ' half' : ''}" data-do="home" data-of="${k}"><i></i><b>${esc(name)}</b><small>${esc(what)}</small></button>`).join(''));
+    const how = motion.state().how, s = game?.audio.stage, items = list(), told = news.says(), sign = JSON.stringify([items, how, s, motion.state().works, told, fresh()]); if (sign === drawn) return; drawn = sign; const held = root.activeElement?.closest?.('#home') && root.activeElement.dataset.of;
+    html($('home').querySelector('nav'), items.map(([k, name, what], i) => `<button class="item lean${i === at ? ' now' : ''}${i > 3 ? ' half' : ''}" data-do="home" data-of="${k}"><i></i><b>${esc(name)}${k === 'rider' && fresh() ? '<em>New</em>' : ''}</b><small>${esc(what)}</small></button>`).join(''));
     html($('home').querySelector('.ways'), `<h3>Steer with</h3><div class="choice" role="group">${Object.entries(WAYS).map(([k, n]) => `<button class="lean${k !== 'keys' && !motion.state().works ? ' cannot' : ''}" data-do="steer" data-of="${k}" aria-pressed="${k === how}">${n}</button>`).join('')}</div>`);
-    html($('home').querySelector('.links'), `${s === undefined ? '' : `<button class="text" data-do="home" data-of="sound">${['Music on', 'Music off', 'All sound off'][s]}</button>`}<button class="text" data-do="home" data-of="credits">Credits</button>`);
+    html($('home').querySelector('.links'), `${told ? `<button class="news lean" data-do="home" data-of="update"><span>${told}</span></button>` : ''}${s === undefined ? '' : `<button class="text" data-do="home" data-of="sound">${['Music on', 'Music off', 'All sound off'][s]}</button>`}<button class="text" data-do="home" data-of="credits">Credits</button>${news.me.version ? `<button class="text" data-do="home" data-of="version" title="The newest one is at ${news.PAGE}">Version ${news.me.version}</button>` : ''}`);
     if (held) $('home').querySelector(`[data-of="${held}"]`)?.focus({ preventScroll: true });
   }
   function point(i, focus) { const all = [...$('home').querySelectorAll('.item')]; at = (i + all.length) % all.length; all.forEach((b, k) => b.classList.toggle('now', k === at)); if (focus) all[at].focus({ preventScroll: true }); }

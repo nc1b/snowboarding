@@ -4,7 +4,7 @@
 // from then on they talk directly (WebRTC). Every guest is connected to the host, who passes things on to everybody else.
 (() => {
   const Snow = window.Snow ??= {};
-  const MOST = 10, VERSION = 2, HEAD = 24, ROOM = 'snowbody-room-';
+  const MOST = 10, VERSION = 2, HEAD = 24, ROOM = 'snowbody-room-', EDITION = Snow.edition?.version ?? 0;
   const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' },
     { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }] }; // PeerJS's own defaults
   const PASSED = new Set(['done', 'trick', 'ball', 'hit', 'emoji', 'crash', 'life', 'look']), ASKED = new Set(['lead', 'key']), SAID = new Set(['go', 'over', 'sky', 'rules', 'cut', 'nokey']); // what they may ask the host; what only the host says // what guests may tell everybody
@@ -35,7 +35,7 @@
         const s = l.pc.connectionState; clearTimeout(l.away);
         if (/failed|closed/.test(s)) lost(l); else if (s === 'disconnected') l.away = setTimeout(() => lost(l), 8000);
       });
-      if (role === 'guest') l.say({ k: 'hello', v: VERSION, name: me.name, colour: me.colour, look: me.wears });
+      if (role === 'guest') l.say({ k: 'hello', v: VERSION, name: me.name, colour: me.colour, look: me.wears, e: EDITION });
       else setTimeout(() => { if (l.id === null) drop(l); }, 10000); // never said who they are
       setTimeout(async () => { // through somebody else's relay we ask for less
         try {
@@ -140,7 +140,7 @@
   function came(r) {
     const id = r?.id, c = r?.colour;
     if (!Number.isInteger(id) || id < 0 || id >= MOST || id === me.id || riders.has(id)) return;
-    const rider = { id, name: clean(r.name), colour: Number.isInteger(c) && c >= 0 && c < MOST ? c : 0, look: few(r.look) };
+    const rider = { id, name: clean(r.name), colour: Number.isInteger(c) && c >= 0 && c < MOST ? c : 0, look: few(r.look), edition: Number.isInteger(r.e) && r.e > 0 && r.e < 1e5 ? r.e : 0 }; // edition: of their file; 0: from before they had numbers
     riders.set(id, rider); tell('came', rider);
   }
   function gone(id, say) { const r = riders.get(id); if (!r) return; riders.delete(id); tell('gone', r, say); if (role === 'host') all({ k: 'bye', id }); }
@@ -164,9 +164,9 @@
       const worn = new Set([me, ...riders.values()].map((r) => r.colour)); // a jacket colour each
       let colour = Number.isInteger(m.colour) && m.colour >= 0 && m.colour < MOST ? m.colour : 0;
       for (let i = 0; worn.has(colour) && i < MOST; i++) colour = i;
-      const show = ({ id, name, colour, look, wears }) => ({ id, name, colour, look: wears ?? look });
+      const show = ({ id, name, colour, look, wears, edition = EDITION }) => ({ id, name, colour, look: wears ?? look, e: edition });
       l.say({ k: 'welcome', id, colour, riders: [show(me), ...[...riders.values()].map(show)] });
-      l.id = id; came({ id, name: m.name, colour, look: m.look }); all({ k: 'join', ...show(riders.get(id)) }, l); tell('change');
+      l.id = id; came({ id, name: m.name, colour, look: m.look, e: m.e }); all({ k: 'join', ...show(riders.get(id)) }, l); tell('change');
     } else if (m.k === 'ping') { if (Number.isFinite(m.a)) l.say({ k: 'pong', a: m.a, b: performance.now() }); }
     else if (ASKED.has(m.k)) tell('message', m, l.id);
     else if (PASSED.has(m.k)) { if (m.k === 'look') { m.look = few(m.look); riders.get(l.id).look = m.look; } m.from = l.id; tell('message', m, l.id); all(m, l); }

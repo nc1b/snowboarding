@@ -9,7 +9,7 @@
   const TONES = [['Black', '#1d1a19', [.022, .018, .017]], ['Dark brown', '#46301f', [.075, .042, .024]], ['Brown', '#79512f', [.2, .1, .048]], ['Blond', '#d3ab66', [.62, .41, .19]], ['Red', '#a8441f', [.4, .095, .03]], ['Silver', '#c4c6ca', [.55, .56, .58]], ['Blue', '#2f6fd0', [.03, .15, .62]], ['Pink', '#e0689f', [.72, .12, .32]]];
   const PLAIN = { girl: 0, skin: 1, hair: 0, tone: 2, hat: 0, fit: 0, eyes: 0 }, MOST = { girl: 1, skin: SKINS.length - 1, hair: HAIR.length - 1, tone: TONES.length - 1, hat: 3, fit: Snow.street.FITS.length - 1, eyes: 1 }, KEYS = Object.keys(PLAIN); // hat: none, beanie, cap, cap the other way round; fit: src/street.js; eyes: goggles or shades
   const clean = (o) => { const a = Array.isArray(o) ? Object.fromEntries(KEYS.map((k, i) => [k, o[i]])) : o ?? {}; return Object.fromEntries(KEYS.map((k) => [k, Number.isInteger(a[k]) && a[k] >= 0 && a[k] <= MOST[k] ? a[k] : PLAIN[k]])); }, pack = (o) => KEYS.map((k) => o[k]);
-  const chance = (n) => { const r = (m) => Math.floor(Math.random() * m), girl = n === undefined ? r(2) : n % 2; return { girl, skin: r(6), hair: girl ? 5 + r(5) : r(5), tone: r(6), hat: [0, 1, 2, 3, 3][r(5)], fit: r(3) ? 1 + r(5) : 0, eyes: r(4) ? 0 : 1 }; };
+  const chance = (n) => { const r = (m) => Math.floor(Math.random() * m), girl = n === undefined ? r(2) : n % 2; return { girl, skin: r(6), hair: girl ? 5 + r(5) : r(5), tone: r(6), hat: [0, 1, 2, 3, 3][r(5)], fit: r(Snow.street.FITS.length), eyes: r(4) ? 0 : 1 }; };
 
   let game = null, book = null, raw = null, Geo, Attr, Texture, V4; const shapes = new Map(), pictures = new Map();
   async function load() {

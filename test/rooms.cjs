@@ -8,10 +8,10 @@ let bad = 0; const ok = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} ${m}`); 
   const server = live ? null : require('peer').PeerServer({ host: '127.0.0.1', port: 9010, path: '/' }); if (server) await new Promise((r) => setTimeout(r, 400));
   const proxy = live && process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY } : undefined;
   const b = await chromium.launch({ proxy, args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] });
-  const open = async (name) => {
+  const open = async (name, k) => {
     const p = await (await b.newContext({ viewport: { width: 900, height: 700 } })).newPage(); p.on('pageerror', (e) => ok(false, `${name}: ${e}`));
     await p.setContent('<title>x</title><body style="background:#6a8eb7;margin:0"><canvas id="view" tabindex="0"></canvas>');
-    await p.evaluate((lookup) => { window.Snow = { files: [], lookup, line: Array.from({ length: 160 }, (_, i) => [40 * Math.sin(i / 9), 2400 - i * 42]) }; window.leaked = 0; for (const t of ['keydown', 'click', 'pointerdown']) addEventListener(t, () => { window.leaked++; }); }, live ? {} : { host: '127.0.0.1', port: 9010, path: '/', secure: false });
+    await p.evaluate(([lookup, version]) => { window.Snow = { files: [], edition: version && { version }, source: 'http://127.0.0.1:9/', lookup, line: Array.from({ length: 160 }, (_, i) => [40 * Math.sin(i / 9), 2400 - i * 42]) }; window.leaked = 0; for (const t of ['keydown', 'click', 'pointerdown']) addEventListener(t, () => { window.leaked++; }); }, [live ? {} : { host: '127.0.0.1', port: 9010, path: '/', secure: false }, k === 2 ? 4 : 5]); // Cy has an older file
     for (const f of parts) await p.addScriptTag({ content: src(f) });
     await p.click('#home [data-of=friends]'); await p.fill('#name', name); return p;
   };
@@ -35,6 +35,8 @@ let bad = 0; const ok = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} ${m}`); 
   ok(new Set(all.map((s) => s.id)).size === MANY && new Set(all.map((s) => s.colour)).size === MANY, 'everyone has a place and a jacket colour of their own');
   ok(all.every((s) => s.riders.every((r) => all.find((o) => o.id === r.id).colour === r.colour)), 'and everyone agrees on whose is whose');
   ok(all[0].riders.some((r) => r.name === 'bCy/b'), 'names can’t carry markup');
+  const crew = (p) => p.evaluate(() => { const r = document.querySelector('#snow').shadowRoot, shut = r.querySelector('#panel').hidden; if (shut) Snow.office.open(true); const l = [...r.querySelectorAll('.crew li')].map((l) => l.textContent.replace(/\s+/g, ' ')); if (shut) Snow.office.open(false); return l; }), seen = await crew(host), theirs = await crew(guests[1]);
+  ok(seen.filter((x) => /older file/.test(x)).length === 1 && /Cy.*older file/.test(seen.find((x) => /older/.test(x))), 'everybody sees who has an older file of the game'); ok(theirs.filter((x) => /newer file/.test(x)).length === MANY - 1 && await said(guests[1], /Your file is older/), 'and who has it is told so');
   await guests[0].evaluate(() => { document.querySelector('#snow').shadowRoot.getElementById('panel').hidden && Snow.office.open(true); Snow.office.acts.page('rider'); }); for (const x of ['girl:1', 'skin:4', 'hair:8', 'tone:6', 'fit:2', 'hat:3', 'eyes:1']) await guests[0].click(`[data-of="${x}"]`); await guests[0].evaluate(() => { Snow.office.acts.page('race'); Snow.office.open(false); }); await guests[0].waitForTimeout(400);
   ok((await Promise.all(people.map((p, i) => i === 1 || p.evaluate((id) => { const l = Snow.riders.shown.get(id).look; return l.girl === 1 && l.skin === 4 && l.hair === 8 && l.tone === 6 && l.fit === 2 && l.hat === 3 && l.eyes === 1; }, all[1].id)))).every(Boolean), 'everybody sees the rider somebody has chosen: a girl, brown skin, a blue ponytail, varsity jacket, cap turned round, shades');
   ok((await Promise.all(people.map((p) => p.evaluate(() => window.leaked)))).every((n) => n === 0), 'nothing typed or clicked in the panel reaches the game');

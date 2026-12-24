@@ -7,7 +7,7 @@ import base64, gzip, hashlib, json, pathlib, re, secrets, sys
 ROOT = pathlib.Path(__file__).resolve().parent
 ASSETS, SRC = ROOT / 'assets', ROOT / 'src'
 TYPES = {'.wasm': 'application/wasm', '.webp': 'image/webp', '.js': 'text/javascript', '.woff2': 'font/woff2', '.opus': 'audio/ogg', '.bin': 'application/octet-stream'}
-OURS = ['boot.js', 'vendor/peerjs.min.js', 'rooms.js', 'rules.js', 'street.js', 'people.js', 'riders.js', 'course.js', 'rivals.js', 'music.js', 'play.js', 'weather.js', 'real.js', 'crash.js', 'mirror.js', 'chair.js', 'motion.js', 'goggles.js', 'stage.js', 'settings.js', 'check.js', 'panel.js', 'office.js', 'wardrobe.js', 'home.js']  # in this order
+OURS = ['boot.js', 'vendor/peerjs.min.js', 'rooms.js', 'rules.js', 'street.js', 'people.js', 'riders.js', 'course.js', 'rivals.js', 'music.js', 'play.js', 'weather.js', 'real.js', 'crash.js', 'mirror.js', 'chair.js', 'motion.js', 'goggles.js', 'stage.js', 'settings.js', 'check.js', 'news.js', 'panel.js', 'office.js', 'wardrobe.js', 'home.js']  # in this order
 
 
 if '--leader' in sys.argv:  # only a slow one-way hash of it goes into the file: who reads that still doesn't know the code
@@ -178,7 +178,7 @@ del files['logo.webp']
 for name in ('first-wide.webp', 'first-tall.webp', 'jost.woff2'):
     page = swap(page, '{{%s}}' % name, data(name))
     del files[name]
-scripts = [f'window.Snow={{files:{json.dumps(list(files))},leader:{(SRC / "leader.json").read_text().strip() if (SRC / "leader.json").exists() else "null"},line:{json.dumps(course, separators=(",", ":"))}}}'] + [(SRC / f).read_text().replace("${'{{panel.css}}'}", (SRC / 'panel.css').read_text()).replace('{{logo.webp}}', logo) for f in OURS]
+scripts = [f'window.Snow={{files:{json.dumps(list(files))},leader:{(SRC / "leader.json").read_text().strip() if (SRC / "leader.json").exists() else "null"},edition:{(SRC / "version.json").read_text().strip()},line:{json.dumps(course, separators=(",", ":"))}}}'] + [(SRC / f).read_text().replace("${'{{panel.css}}'}", (SRC / 'panel.css').read_text()).replace('{{logo.webp}}', logo) for f in OURS]
 assert not any('</script' in s for s in scripts)
 page = swap(page, '{{everything}}', '\n'.join([f'<script>{s}</script>' for s in scripts] + [
     f'<script type="text/plain" data-file="{n}" data-type="{kind(n)}">{text64(b)}</script>' for n, b in files.items()]))
@@ -186,5 +186,5 @@ page = swap(page, '{{everything}}', '\n'.join([f'<script>{s}</script>' for s in 
 out = ROOT / 'snowbody.html'
 out.write_text(page)
 size = out.stat().st_size
-print(f'{out.name}: {size / 1e6:.1f} MB, {len(files)} files inside')
+print(f'{out.name}, version {json.loads((SRC / "version.json").read_text())["version"]}: {size / 1e6:.1f} MB, {len(files)} files inside')
 assert size < 100 * 2**20, 'GitHub takes no file over 100 MB'
