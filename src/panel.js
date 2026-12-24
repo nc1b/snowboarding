@@ -11,7 +11,13 @@
   // The game takes any key or click for "ride": what happens in here stays in here.
   for (const t of ['click', 'keydown', 'keyup', 'keypress', 'pointerdown', 'pointerup', 'pointermove', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'touchmove', 'wheel']) host.addEventListener(t, (e) => e.stopPropagation(), { passive: true });
   const root = host.attachShadow({ mode: 'open' });
-  root.innerHTML = `<style>${'{{panel.css}}'}</style><div id="rush"></div><div id="tags"></div><section id="home" aria-label="Main menu" hidden><img class="logo" alt="Snowbody" src="{{logo.webp}}" width="1040" height="579"><nav></nav><div class="ways"></div><footer><div class="load" role="progressbar" aria-label="Loading the mountain"><span>Loading the mountain</span><i></i></div><div class="links"></div></footer></section>
+  root.innerHTML = `<style>${'{{panel.css}}'}</style><div id="rush"></div><div id="tags"></div><section id="loading" hidden>
+      <div class="progress" role="progressbar" aria-label="Loading Snowbody" aria-valuenow="0">
+        <span>Opening Snowbody</span><b>0%</b><i></i>
+      </div>
+      <button class="go lean" hidden>Try again</button>
+    </section>
+    <section id="home" aria-label="Main menu" hidden><img class="logo" alt="Snowbody" src="{{logo.webp}}" width="1040" height="579"><nav></nav><div class="ways"></div><footer><div class="links"></div></footer></section>
     <button id="open" class="lean" aria-expanded="false" aria-controls="panel" hidden></button><button id="sense" class="lean idle" aria-controls="panel"><svg viewBox="0 0 28 26" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11.500" cy="4.600" r="2.900" fill="currentColor" stroke="none"/><path d="M10.500 10 6.800 15.500l4.700 2.700-1 4.800M11 11l5.500 2.800M3 24.400h15"/><path d="M20 4.500a9.500 9.500 0 0 1 0 11.500M24 2a15 15 0 0 1 0 16.500" stroke-width="2.200" opacity=".8"/></svg><span role="status"></span></button>
     <section id="panel" aria-label="Menu" tabindex="-1" hidden></section><div id="cut"></div>
     <ol id="tower" hidden></ol><svg id="map" hidden aria-hidden="true"></svg><div id="strip" hidden><div id="place" class="lean"></div><div id="time" class="lean"></div><div id="lives" class="lean" hidden></div></div><div id="fps" hidden></div><div id="split" class="lean" role="status" hidden></div>
@@ -143,7 +149,7 @@
   }
   let read = 0;
   addEventListener('keydown', (e) => { // before the game hears of it
-    if (!game || e.composedPath().includes(host)) return;
+    if (Snow.loading || !game || e.composedPath().includes(host)) return;
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { play.boost.held = true; return; }
     if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return; if (e.code === 'Tab') { e.preventDefault(); e.stopImmediatePropagation(); open($('panel').hidden); return; } if (game.flow.state === 'title') return;
     const n = /^Digit([1-6])$/.exec(e.code)?.[1], f = { KeyF: () => play.toss(), KeyC: () => chair.toggle(), KeyV: () => settings.next(), ...(rooms.inside && { KeyT: () => play.hop() }) }[e.code] ?? (n && rooms.inside ? () => play.react(n - 1) : null);

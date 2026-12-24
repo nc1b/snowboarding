@@ -20,13 +20,27 @@
     } catch { dead = TRACKS.length; give(); }
   }
   function give() { Snow.tunes = false; game?.audio.own?.(); } // nothing of ours will play here: the game's own again
-  async function deck(i) { // one track, ready to play
-    const t = TRACKS[i];
-    if (!t.el) {
-      const b = await (await fetch(t.file)).blob(), el = t.el = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/ogg; codecs=opus' }))); el.preload = 'auto';
-      t.gain = ctx.createGain(); t.gain.gain.value = 0; ctx.createMediaElementSource(el).connect(t.gain).connect(filter);
-      await new Promise((ok, no) => { if (el.readyState >= 2) ok(); else { el.addEventListener('canplay', ok, { once: true }); el.addEventListener('error', () => no(new Error(t.name)), { once: true }); } });
+  function prepare(t) {
+    return t.ready ??= (async () => {
+      const b = await (await fetch(t.file)).blob(), el = t.el = new Audio();
+      el.preload = 'auto';
+      await new Promise((ok, no) => {
+        el.addEventListener('canplay', ok, { once: true });
+        el.addEventListener('error', () => no(new Error(t.name)), { once: true });
+        el.src = URL.createObjectURL(new Blob([b], { type: 'audio/ogg; codecs=opus' }));
+      });
       el.addEventListener('ended', () => { if (now_ === t) play(next); });
+    })();
+  }
+  function preload() {
+    // Browsers may postpone canplay until the first tap. Never block riding on it.
+    return Promise.race([Promise.allSettled(TRACKS.map(prepare)), new Promise((ok) => setTimeout(ok, 5000))]);
+  }
+  async function deck(i) {
+    const t = TRACKS[i];
+    await prepare(t);
+    if (!t.gain) {
+      t.gain = ctx.createGain(); t.gain.gain.value = 0; ctx.createMediaElementSource(t.el).connect(t.gain).connect(filter);
     }
     return t;
   }
@@ -68,7 +82,9 @@
         else if (left > 250) el.playbackRate = Math.abs(off) > .012 ? 1 - Math.max(-.06, Math.min(.06, off * 1.5)) : 1;
       }
       if (left <= 250) el.playbackRate = 1;
-      if (left <= 0) want = null;
+      // A seek can still be pending on Go after a slow frame. Give it a chance
+      // to finish before we stop checking the new track against the race clock.
+      if (left <= 0 && (!on || left < -2500 || (!el.seeking && el.readyState >= 2))) want = null;
     }
     if (now_?.end && now_.el.currentTime > now_.end && next !== undefined && !now_.over) { const t = now_; t.over = true; play(next, 0, 2).finally(() => { t.over = false; }); }
     const air = r.air && r.airTime > .3 && s === 'ride'; if (wasAir && !air && !(r.down > 0)) landed = now; wasAir = air;
@@ -78,6 +94,6 @@
     if (Snow.play?.boosting) vol *= 1.08;
     const c = ctx.currentTime, F = Math.log(open), G = on ? LOUD * vol * (Snow.settings?.me.music ?? .8) / .8 : 0; if (Math.abs(F - cut) > .02) { filter.frequency.setTargetAtTime(open, c, F > cut ? .045 : .13); cut = F; } if (Math.abs(G - loud) > .004) { bus.gain.setTargetAtTime(G, c, G > loud ? .06 : .16); loud = G; }
   }
-  for (const t of ['pointerup', 'keydown', 'touchend']) addEventListener(t, () => { if (!ctx) { wake(); if (ctx && !now_) play(0); } }, { capture: true, passive: true });
-  Snow.music = { TRACKS, play, race, skip, frame, ready(g) { game = g; if (dead >= TRACKS.length) give(); }, get track() { return now_; }, get level() { return { cut: Math.exp(cut), loud, quiet, state: ctx?.state, at: now_?.el.currentTime }; }, get ctx() { return ctx; } };
+  for (const t of ['pointerup', 'keydown', 'touchend']) addEventListener(t, () => { if (!Snow.loading && !ctx) { wake(); if (ctx && !now_) play(0); } }, { capture: true, passive: true });
+  Snow.music = { TRACKS, preload, play, race, skip, frame, ready(g) { game = g; if (dead >= TRACKS.length) give(); }, get track() { return now_; }, get level() { return { cut: Math.exp(cut), loud, quiet, state: ctx?.state, at: now_?.el.currentTime }; }, get ctx() { return ctx; } };
 })();

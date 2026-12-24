@@ -104,7 +104,7 @@ assert len(course) > 150
 # rock-5, the very finest rock, isn't here: with it the file would be over GitHub's 100 MB. The next finest stays in its place.
 game = swap(game, 't=[0,1,2,3,4,5].map(i=>rO(', 't=[0,1,2,3,4].map(i=>rO(')
 game = swap(game, 'De=Ue.shift(),ge=Ue.pop(),', 'De=Ue.shift(),')
-game = swap(game, 'await Ve,await Q.more(await ge(),Pe);', 'await Ve;')
+game = swap(game, 'await Ve,await Q.more(await ge(),Pe);', 'await Ve,Ln.mark("rocks ready");')
 # What it looks for outside the page
 game = swap(game, 'jost.woff2', data('jost.woff2'))
 game = swap(game, 'Pe.src="pose-worker.js"', 'Pe.src=window.Snow.bodyReader')
@@ -122,8 +122,29 @@ game = swap(game, 'd.code==="KeyB"&&l()', 'd.code==="KeyB"&&!d.repeat&&window.Sn
 game = swap(game, 'function h(){a.mode!=="keys"', 'let $request=0;function h(){$request++;a.mode!=="keys"')
 game = swap(game, 'let d=a.mode;t.start()', 'let d=a.mode,$mine=$request;t.start()')
 game = swap(game, 'await e.start(),a.mode!==d?e.stop()', 'await e.start(),$mine!==$request||a.mode!==d||window.Snow.chair.me.state!=="off"?e.stop()')
-# Load the standing model on demand. It otherwise starts a second copy while seated or using keys.
+# The first camera mode chosen takes the worker prepared by boot.js. Never start a
+# second reader or retry a previous camera permission request while loading.
 game = swap(game, '!o&&!it.hand&&L.load().then(()=>Ln.mark("body reader")).catch(tt=>console.warn(tt)),', '')
+game = swap(game, 'az()&&o1().then(d=>{Vu(!1),(d==="granted"||d==="prompt")&&!cr?l():(d==="granted"||d==="unknown")&&r()})', 'az()&&Vu(!1)')
+# Keep the mountain on hold until the engine's finite loading jobs, shaders and
+# the race assets have finished. The adaptive quality loop stays alive afterwards.
+game = swap(game, 'V.hold=!1,Ln.mark("ride"),', '')
+game = swap(game, 'it.level>2&&_.spray.finer()', 'it.level>2&&await _.spray.finer()')
+game = swap(game, 'Oh&&By(Re.frame).then(()=>Ln.mark("finer pictures")),', '')
+# By normally waits indefinitely for High quality. Drain only pictures applicable
+# now, without the gradual in-game transition, then let By watch future changes.
+game = swap(game, 'u.userData.least(y=Math.max(0,y-.04))', 'u.userData.least(y=window.Snow.loading?0:Math.max(0,y-.04))')
+game = swap(game, 'await Pe(g),await U.town(Pe),Ln.mark("everything"),',
+            'Ln.mark("lights ready"),await Pe(g),Ln.mark("scene ready"),await U.town(Pe),Ln.mark("village"),await Ye;'
+            'while(it.aim>=2&&Ty.length)await IS(Ty,Re.frame);'
+            'await window.Snow.finishLoading(Ie,c),Ln.mark("everything"),V.hold=!1,Ln.mark("ride"),window.Snow.home.loaded(),')
+game = swap(game, 'let Ce=fe().then(', 'let Ce=fe().catch(window.Snow.home.failed).then(')
+# home.loaded fades the still when the whole scene is ready. Give the GPU time
+# for uploads instead of drawing behind it. Quality trials still draw at dt=0.
+game = swap(game, '.then(()=>{it.level<2&&(O.style.transitionDuration=".6s"),O.classList.add("clear"),setTimeout(()=>O.remove(),800)})', '')
+game = swap(game, 'a.draw(g,O.cam,{dt:we,', '(!window.Snow.loading||!we)&&a.draw(g,O.cam,{dt:we,')
+game = swap(game, 'ee.slow||a.pace(', 'ee.slow||window.Snow.loading||a.pace(')
+game = swap(game, 'requestAnimationFrame(()=>setTimeout(t)),setTimeout(t,120)', 'window.Snow.loading?setTimeout(t):(requestAnimationFrame(()=>setTimeout(t)),setTimeout(t,120))')
 # Where it calls us (src/panel.js, at the end)
 game = swap(game, 'z=!0,V.title.held||=!o,', 'window.Snow?.ready?.(ne,kn),z=!0,V.title.held||=!o,')
 game = swap(game, 'function Ie(we=0){Q.update(', 'function Ie(we=0){window.Snow?.frame?.();Q.update(')

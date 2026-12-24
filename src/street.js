@@ -277,7 +277,7 @@
     old[name] ??= Promise.all([picture(`small-r4-${name}-colour.webp`), picture(`small-r4-${name}-detail.webp`)]); const [a, b] = await old[name]; return { uOld: P.picture(`old ${name}`, a, true), uCrease: P.picture(`crease ${name}`, b, true) };
   }
   function texture(im) { const t = new Texture(im); t.flipY = false; t.generateMipmaps = true; t.minFilter = 1008; t.magFilter = 1006; t.anisotropy = 8; t.wrapS = t.wrapT = 1001; t.premultiplyAlpha = false; t.needsUpdate = true; return t; }
-  const pause = (ms) => new Promise((r) => setTimeout(r, ms)), jobs = [], LOOKS = ['uColour', 'uDetail', 'uMatter']; let busy = false, cost = 0; // cost: how long the graphics card had to work for one of them, in milliseconds, at best: while a game starts everything takes longer
+  const pause = (ms) => new Promise((r) => setTimeout(r, ms)), jobs = [], LOOKS = ['uColour', 'uDetail', 'uMatter']; let painting = null, cost = 0; // cost: how long the graphics card had to work for one of them, in milliseconds, at best: while a game starts everything takes longer
   function dyed(t, size) { const x = new Texture(); x.isExternalTexture = true; x.sourceTexture = t; x.image = { width: size, height: size }; return x; } // a picture that is on the graphics card already
   async function make(c) {
     const { name, fit, colour, number, size } = c, w = paints(fit, colour), v = { uMain: rgb(w.main), uOther: rgb(w.other), uInk: rgb(w.ink), uCord: rgb(w.cord), uThread: rgb(name === 'jacket' ? w.thread : w.sew), uPants: rgb(w.pants), uZip: w.zip }; await document.fonts?.load?.('900 20px Hush').catch(() => {});
@@ -287,10 +287,10 @@
     LOOKS.forEach((k, i) => { set[k] = dyed(im[i], size); }); c.set = set; Snow.people?.again?.(); painter.lag().then((ms) => { cost = cost ? Math.min(cost, ms) : ms; });
   }
   async function pump() { // what somebody wears already comes first; what is only painted ahead waits until a short stop bothers nobody
-    if (busy) return; busy = true; while (jobs.length && !broken) {
+    while (jobs.length && !broken) {
       let i = jobs.findIndex((c) => !c.later); if (i < 0) { if (!easy()) { for (const c of jobs.splice(0)) made.delete(c.id); break; } if (!Snow.play?.waits.size) { await pause(500); continue; } i = 0; }
-      const [c] = jobs.splice(i, 1); try { await make(c); tidy(); } catch (e) { made.delete(c.id); painter = null; if (++tries > 2) { broken = true; console.warn('street clothes:', e); } else Snow.people?.again?.(); } await pause(c.later ? 200 : 10);
-    } busy = false;
+      const [c] = jobs.splice(i, 1); try { await make(c); tidy(); } catch (e) { made.delete(c.id); painter = null; if (++tries > 2) { broken = true; console.warn('street clothes:', e); } else Snow.people?.again?.(); } await pause(c.later && !Snow.loading ? 200 : 10);
+    } painting = null;
   }
   const SLOW = 700, ROOM = [60, 130, 280, 440]; // what counts as slow; megabytes, from the lowest graphics to the highest
   function tidy() { // nobody wears them any more: the oldest go when there are too many
@@ -299,10 +299,10 @@
   // name: jacket or trousers; colour: the number of a jacket's colour, or a team's; number: the one on their back; size: of the pictures; later: there is no hurry
   function clothes(name, fit, colour, number, size, later = false) {
     if (name === 'trousers' || fit !== 2) number = 0; if (name === 'trousers' && fit !== 4) colour = fit === 1 && colour === 7 ? 7 : 0; const id = (s) => [name, fit, colour, number, s].join('/'); let c = [2048, 1024].filter((s) => s > size).map((s) => made.get(id(s))).find((c) => c?.set) ?? made.get(id(size)); // a bigger one does as well
-    if (!c) { c = { id: id(size), name, fit, colour, number, size, set: null, worn: 0, later }; made.set(c.id, c); jobs.push(c); pump(); } if (!later) c.later = false; c.used = performance.now(); return c;
+    if (!c) { c = { id: id(size), name, fit, colour, number, size, set: null, worn: 0, later }; made.set(c.id, c); jobs.push(c); painting ??= pump(); } if (!later) c.later = false; c.used = performance.now(); return c;
   }
   const easy = () => !!game && !broken && (Snow.power?.level ?? 0) > 0 && (cost < SLOW || !!Snow.street.brave); // the computer's riders dress up only where that costs next to nothing
-  function ahead(list) { if (easy() && mesh('jacket') && mesh('trousers')) for (const [fit, colour, number] of list) if (fit) for (const n of ['jacket', 'trousers']) clothes(n, fit, colour, number, sizes(false), true); } // while there is time, not at the start of a race
+  function ahead(list) { if (easy() && mesh('jacket') && mesh('trousers')) for (const [fit, colour, number] of list) if (fit) for (const n of ['jacket', 'trousers']) clothes(n, fit, colour, number, sizes(false), true); return painting; }
   const sizes = (own, crowd = 4) => { const q = Snow.power?.level ?? 1; return own ? [512, 1024, 2048, 2048][q] : crowd <= [0, 0, 3, 5][q] ? 1024 : 512; };
   // Puts it on, jacket and trousers together: us are the uniforms of somebody's own ones. Says which outfit they have on then; null: it isn't painted yet, and they keep what they wear
   const wearing = new WeakMap(), BOTH = ['jacket', 'trousers'];
